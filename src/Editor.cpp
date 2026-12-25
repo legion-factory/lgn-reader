@@ -66,8 +66,11 @@ void Editor::applyPreferences()
     int v = m_prefs->editorVerticalInset();
     setViewportMargins(h, v, h, 0);
 
-    // Load and apply theme
-    QString themePath = QStringLiteral(":/themes/%1.style").arg(m_prefs->editorStyleName());
+    // Load and apply theme (custom themes/<name>.style overrides built-in resources)
+    QString themePath = Preferences::resolveEditorThemePath(
+        m_prefs->editorStyleName(), m_prefs->configDir());
+    if (themePath.isEmpty())
+        themePath = QStringLiteral(":/themes/%1.style").arg(m_prefs->editorStyleName());
     EditorTheme theme = EditorTheme::load(themePath);
     applyTheme(theme);
 }

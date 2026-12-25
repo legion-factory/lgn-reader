@@ -40,6 +40,9 @@ public:
     /// Print the current content to a PDF file.
     void printToPdf(const QString &filePath);
 
+    /// Return currently selected text in the preview pane (if available).
+    QString selectedText() const;
+
 protected:
     void resizeEvent(QResizeEvent *event) override;
 

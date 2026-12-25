@@ -1,29 +1,246 @@
 #include "Preferences.h"
 
-Preferences::Preferences(QObject *parent)
-    : QObject(parent)
-    , m_settings("WinDown3000", "WinDown 3000")
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
+
+// ---------------------------------------------------------------------------
+// Static config & theme discovery
+// ---------------------------------------------------------------------------
+QString Preferences::resolveConfigDir()
 {
+    QString envDir = qEnvironmentVariable("LGNREADER_CONFIG_DIR").trimmed();
+    if (!envDir.isEmpty())
+        return QDir::cleanPath(envDir);
+
+    QString appDir = QCoreApplication::applicationDirPath();
+    if (!appDir.isEmpty()) {
+        QDir base(appDir);
+        if (QFileInfo::exists(base.filePath(QStringLiteral("portable.flag"))) ||
+            QFileInfo::exists(base.filePath(QStringLiteral("config/settings.ini"))) ||
+            QDir(base.filePath(QStringLiteral("config"))).exists()) {
+            return QDir::cleanPath(base.filePath(QStringLiteral("config")));
+        }
+    }
+
+    QString stdDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (!stdDir.isEmpty())
+        return QDir::cleanPath(stdDir);
+
+    return QDir::cleanPath(QDir::home().filePath(QStringLiteral(".lgnreader")));
+}
+
+QString Preferences::defaultSettingsFilePath()
+{
+    return QDir(resolveConfigDir()).filePath(QStringLiteral("settings.ini"));
+}
+
+bool Preferences::ensureConfigDirectories(const QString &configDir)
+{
+    if (configDir.isEmpty())
+        return false;
+    QDir root(configDir);
+    bool ok = root.mkpath(QStringLiteral("."));
+    ok = root.mkpath(QStringLiteral("themes/editor")) && ok;
+    ok = root.mkpath(QStringLiteral("themes/preview")) && ok;
+    return ok;
+}
+
+QStringList Preferences::builtInEditorThemes()
+{
+    return {
+        QStringLiteral("Mou Fresh Air"),
+        QStringLiteral("Mou Fresh Air+"),
+        QStringLiteral("Mou Night"),
+        QStringLiteral("Mou Night+"),
+        QStringLiteral("Mou Paper"),
+        QStringLiteral("Mou Paper+"),
+        QStringLiteral("Solarized (Dark)"),
+        QStringLiteral("Solarized (Dark)+"),
+        QStringLiteral("Solarized (Light)"),
+        QStringLiteral("Solarized (Light)+"),
+        QStringLiteral("Tomorrow"),
+        QStringLiteral("Tomorrow+"),
+        QStringLiteral("Tomorrow Blue"),
+        QStringLiteral("Writer"),
+        QStringLiteral("Writer+")
+    };
+}
+
+QStringList Preferences::builtInPreviewThemes()
+{
+    return {
+        QStringLiteral("GitHub"),
+        QStringLiteral("GitHub2"),
+        QStringLiteral("GitHub-2020"),
+        QStringLiteral("GitHub Tomorrow"),
+        QStringLiteral("Clearness"),
+        QStringLiteral("Clearness Dark"),
+        QStringLiteral("Solarized (Light)"),
+        QStringLiteral("Solarized (Dark)")
+    };
+}
+
+QStringList Preferences::availableEditorThemes(const QString &configDir)
+{
+    QStringList names = builtInEditorThemes();
+    QString dirPath = configDir.isEmpty() ? resolveConfigDir() : configDir;
+    QDir customDir(QDir(dirPath).filePath(QStringLiteral("themes/editor")));
+    if (customDir.exists()) {
+        const QFileInfoList entries = customDir.entryInfoList(
+            {QStringLiteral("*.style")}, QDir::Files, QDir::Name | QDir::IgnoreCase);
+        for (const QFileInfo &fi : entries) {
+            QString base = fi.completeBaseName();
+            if (!base.isEmpty() && !names.contains(base))
+                names.append(base);
+        }
+    }
+    return names;
+}
+
+QStringList Preferences::availablePreviewThemes(const QString &configDir)
+{
+    QStringList names = builtInPreviewThemes();
+    QString dirPath = configDir.isEmpty() ? resolveConfigDir() : configDir;
+    QDir customDir(QDir(dirPath).filePath(QStringLiteral("themes/preview")));
+    if (customDir.exists()) {
+        const QFileInfoList entries = customDir.entryInfoList(
+            {QStringLiteral("*.css")}, QDir::Files, QDir::Name | QDir::IgnoreCase);
+        for (const QFileInfo &fi : entries) {
+            QString base = fi.completeBaseName();
+            if (!base.isEmpty() && !names.contains(base))
+                names.append(base);
+        }
+    }
+    return names;
+}
+
+QString Preferences::resolveEditorThemePath(const QString &themeName, const QString &configDir)
+{
+    if (themeName.isEmpty())
+        return QString();
+    QString dirPath = configDir.isEmpty() ? resolveConfigDir() : configDir;
+    QString customPath = QDir(dirPath).filePath(QStringLiteral("themes/editor/%1.style").arg(themeName));
+    if (QFileInfo::exists(customPath))
+        return customPath;
+    QString builtinPath = QStringLiteral(":/themes/%1.style").arg(themeName);
+    if (QFile::exists(builtinPath))
+        return builtinPath;
+    return QString();
+}
+
+QString Preferences::resolvePreviewThemePath(const QString &themeName, const QString &configDir)
+{
+    if (themeName.isEmpty())
+        return QString();
+    QString dirPath = configDir.isEmpty() ? resolveConfigDir() : configDir;
+    QString customPath = QDir(dirPath).filePath(QStringLiteral("themes/preview/%1.css").arg(themeName));
+    if (QFileInfo::exists(customPath))
+        return customPath;
+    QString builtinPath = QStringLiteral(":/styles/%1.css").arg(themeName);
+    if (QFile::exists(builtinPath))
+        return builtinPath;
+    return QString();
+}
+
+// ---------------------------------------------------------------------------
+// Constructors & hot-reload watcher
+// ---------------------------------------------------------------------------
+Preferences::Preferences(QObject *parent)
+    : Preferences(resolveConfigDir(), parent)
+{
+}
+
+Preferences::Preferences(const QString &configDir, QObject *parent)
+    : QObject(parent)
+    , m_configDir(configDir.isEmpty() ? resolveConfigDir() : QDir::cleanPath(configDir))
+    , m_settingsFilePath(QDir(m_configDir).filePath(QStringLiteral("settings.ini")))
+    , m_settings(m_settingsFilePath, QSettings::IniFormat)
+{
+    QDir().mkpath(m_configDir);
+}
+
+void Preferences::startWatchingConfig()
+{
+    ensureConfigDirectories(m_configDir);
+
+    if (!m_configWatcher) {
+        m_configWatcher = new QFileSystemWatcher(this);
+        m_reloadDebounce = new QTimer(this);
+        m_reloadDebounce->setSingleShot(true);
+        m_reloadDebounce->setInterval(350);
+
+        auto triggerDebounce = [this]() {
+            setupWatcherPaths();
+            if (m_selfWritePending) {
+                m_selfWritePending = false;
+                return;
+            }
+            m_reloadDebounce->start();
+        };
+
+        connect(m_configWatcher, &QFileSystemWatcher::fileChanged, this, triggerDebounce);
+        connect(m_configWatcher, &QFileSystemWatcher::directoryChanged, this, triggerDebounce);
+        connect(m_reloadDebounce, &QTimer::timeout, this, [this]() {
+            m_settings.sync();
+            emit externalConfigChanged();
+            emit changed();
+        });
+    }
+
+    setupWatcherPaths();
+}
+
+void Preferences::setupWatcherPaths()
+{
+    if (!m_configWatcher)
+        return;
+
+    const QStringList dirs = {
+        m_configDir,
+        QDir(m_configDir).filePath(QStringLiteral("themes/editor")),
+        QDir(m_configDir).filePath(QStringLiteral("themes/preview"))
+    };
+    for (const QString &d : dirs) {
+        if (QDir(d).exists() && !m_configWatcher->directories().contains(d))
+            m_configWatcher->addPath(d);
+    }
+    if (QFileInfo::exists(m_settingsFilePath) &&
+        !m_configWatcher->files().contains(m_settingsFilePath)) {
+        m_configWatcher->addPath(m_settingsFilePath);
+    }
+}
+
+void Preferences::markSelfWrite()
+{
+    if (m_configWatcher)
+        m_selfWritePending = true;
+}
+
+void Preferences::reload()
+{
+    m_settings.sync();
+    emit changed();
+}
+
+void Preferences::sync()
+{
+    markSelfWrite();
+    m_settings.sync();
 }
 
 // ---------------------------------------------------------------------------
 // Helper macros for boilerplate getters/setters
 // ---------------------------------------------------------------------------
-#define PREF_STRING(key, getter, setter, defaultVal) \
-    QString Preferences::getter() const { return m_settings.value(key, defaultVal).toString(); } \
-    void Preferences::setter(const QString &v) { m_settings.setValue(key, v); emit changed(); }
+#define PREF_STRING(key, getter, setter, defaultVal)     QString Preferences::getter() const { return m_settings.value(key, defaultVal).toString(); }     void Preferences::setter(const QString &v) { markSelfWrite(); m_settings.setValue(key, v); m_settings.sync(); emit changed(); }
 
-#define PREF_BOOL(key, getter, setter, defaultVal) \
-    bool Preferences::getter() const { return m_settings.value(key, defaultVal).toBool(); } \
-    void Preferences::setter(bool v) { m_settings.setValue(key, v); emit changed(); }
+#define PREF_BOOL(key, getter, setter, defaultVal)     bool Preferences::getter() const { return m_settings.value(key, defaultVal).toBool(); }     void Preferences::setter(bool v) { markSelfWrite(); m_settings.setValue(key, v); m_settings.sync(); emit changed(); }
 
-#define PREF_INT(key, getter, setter, defaultVal) \
-    int Preferences::getter() const { return m_settings.value(key, defaultVal).toInt(); } \
-    void Preferences::setter(int v) { m_settings.setValue(key, v); emit changed(); }
+#define PREF_INT(key, getter, setter, defaultVal)     int Preferences::getter() const { return m_settings.value(key, defaultVal).toInt(); }     void Preferences::setter(int v) { markSelfWrite(); m_settings.setValue(key, v); m_settings.sync(); emit changed(); }
 
-#define PREF_REAL(key, getter, setter, defaultVal) \
-    qreal Preferences::getter() const { return m_settings.value(key, defaultVal).toReal(); } \
-    void Preferences::setter(qreal v) { m_settings.setValue(key, v); emit changed(); }
+#define PREF_REAL(key, getter, setter, defaultVal)     qreal Preferences::getter() const { return m_settings.value(key, defaultVal).toReal(); }     void Preferences::setter(qreal v) { markSelfWrite(); m_settings.setValue(key, v); m_settings.sync(); emit changed(); }
 
 // -- Editor ----------------------------------------------------------------
 PREF_STRING("editor/styleName",   editorStyleName,   setEditorStyleName,   "Tomorrow+")
@@ -47,8 +264,10 @@ QFont Preferences::editorFont() const
 
 void Preferences::setEditorFont(const QFont &font)
 {
+    markSelfWrite();
     m_settings.setValue("editor/fontFamily", font.family());
     m_settings.setValue("editor/fontSize", font.pointSize());
+    m_settings.sync();
     emit changed();
 }
 
@@ -64,6 +283,7 @@ PREF_BOOL("editor/completeMatching", editorCompleteMatchingCharacters, setEditor
 PREF_BOOL("editor/autoIncrementLists", editorAutoIncrementNumberedLists, setEditorAutoIncrementNumberedLists, true)
 PREF_BOOL("editor/convertTabs",      editorConvertTabs,      setEditorConvertTabs,      true)
 PREF_BOOL("editor/ensureNewline",    editorEnsuresNewlineAtEndOfFile, setEditorEnsuresNewlineAtEndOfFile, true)
+PREF_BOOL("editor/autoReload",       editorAutoReload,       setEditorAutoReload,       true)
 
 // -- Markdown extensions ---------------------------------------------------
 PREF_BOOL("markdown/tables",         extensionTables,         setExtensionTables,         true)
@@ -90,6 +310,81 @@ PREF_BOOL  ("html/mermaid",          htmlMermaid,             setHtmlMermaid,   
 PREF_BOOL  ("html/graphviz",         htmlGraphviz,            setHtmlGraphviz,            false)
 PREF_BOOL  ("html/frontMatter",      htmlDetectFrontMatter,   setHtmlDetectFrontMatter,   false)
 PREF_BOOL  ("html/renderTOC",        htmlRendersTOC,          setHtmlRendersTOC,          false)
+
+// -- Window & Pane visibility ----------------------------------------------
+bool Preferences::windowEditorVisible() const
+{
+    return m_settings.value("window/editorVisible", true).toBool();
+}
+
+void Preferences::setWindowEditorVisible(bool visible)
+{
+    markSelfWrite();
+    m_settings.setValue("window/editorVisible", visible);
+    m_settings.sync();
+}
+
+bool Preferences::windowPreviewVisible() const
+{
+    return m_settings.value("window/previewVisible", true).toBool();
+}
+
+void Preferences::setWindowPreviewVisible(bool visible)
+{
+    markSelfWrite();
+    m_settings.setValue("window/previewVisible", visible);
+    m_settings.sync();
+}
+
+QByteArray Preferences::windowGeometry() const
+{
+    return m_settings.value("window/geometry").toByteArray();
+}
+
+void Preferences::setWindowGeometry(const QByteArray &data)
+{
+    markSelfWrite();
+    m_settings.setValue("window/geometry", data);
+}
+
+QByteArray Preferences::windowState() const
+{
+    return m_settings.value("window/state").toByteArray();
+}
+
+void Preferences::setWindowState(const QByteArray &data)
+{
+    markSelfWrite();
+    m_settings.setValue("window/state", data);
+}
+
+QByteArray Preferences::windowSplitterState() const
+{
+    return m_settings.value("window/splitter").toByteArray();
+}
+
+void Preferences::setWindowSplitterState(const QByteArray &data)
+{
+    markSelfWrite();
+    m_settings.setValue("window/splitter", data);
+}
+
+// -- Shortcuts (Vim-safe defaults) -----------------------------------------
+PREF_STRING("Shortcuts/toggleEditor",  shortcutToggleEditor,  setShortcutToggleEditor,  "Alt+E")
+PREF_STRING("Shortcuts/togglePreview", shortcutTogglePreview, setShortcutTogglePreview, "Alt+P")
+PREF_STRING("Shortcuts/copyForAi",     shortcutCopyForAi,     setShortcutCopyForAi,     "Ctrl+Shift+C")
+PREF_STRING("Shortcuts/showShortcuts", shortcutShowShortcuts, setShortcutShowShortcuts, "F1")
+
+void Preferences::resetShortcutsToDefaults()
+{
+    markSelfWrite();
+    m_settings.setValue("Shortcuts/toggleEditor",  QStringLiteral("Alt+E"));
+    m_settings.setValue("Shortcuts/togglePreview", QStringLiteral("Alt+P"));
+    m_settings.setValue("Shortcuts/copyForAi",     QStringLiteral("Ctrl+Shift+C"));
+    m_settings.setValue("Shortcuts/showShortcuts", QStringLiteral("F1"));
+    m_settings.sync();
+    emit changed();
+}
 
 #undef PREF_STRING
 #undef PREF_BOOL

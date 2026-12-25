@@ -110,8 +110,11 @@ QString MarkdownRenderer::buildStyleTags() const
 {
     QString tags;
 
-    // Preview CSS theme
-    QString stylePath = QStringLiteral(":/styles/%1.css").arg(m_prefs->htmlStyleName());
+    // Preview CSS theme (custom themes/preview/<name>.css overrides built-in resources)
+    QString stylePath = Preferences::resolvePreviewThemePath(
+        m_prefs->htmlStyleName(), m_prefs->configDir());
+    if (stylePath.isEmpty())
+        stylePath = QStringLiteral(":/styles/%1.css").arg(m_prefs->htmlStyleName());
     QFile styleFile(stylePath);
     if (styleFile.open(QIODevice::ReadOnly)) {
         tags += QStringLiteral("<style>\n%1\n</style>\n")

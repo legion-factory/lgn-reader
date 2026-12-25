@@ -9,6 +9,8 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QKeySequence>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QPushButton>
 #include <QSpinBox>
@@ -19,13 +21,14 @@ PreferencesDialog::PreferencesDialog(Preferences *prefs, QWidget *parent)
     : QDialog(parent)
     , m_prefs(prefs)
 {
-    setWindowTitle(tr("Preferences"));
-    setMinimumSize(520, 480);
+    setWindowTitle(tr("Preferences — LgnReader"));
+    setMinimumSize(540, 520);
 
     auto *tabs = new QTabWidget;
-    tabs->addTab(createEditorTab(),   tr("Editor"));
-    tabs->addTab(createMarkdownTab(), tr("Markdown"));
-    tabs->addTab(createPreviewTab(),  tr("Preview"));
+    tabs->addTab(createEditorTab(),    tr("Editor"));
+    tabs->addTab(createMarkdownTab(),  tr("Markdown"));
+    tabs->addTab(createPreviewTab(),   tr("Preview"));
+    tabs->addTab(createShortcutsTab(), tr("Shortcuts"));
 
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply);
@@ -68,15 +71,7 @@ QWidget *PreferencesDialog::createEditorTab()
     auto *themeGroup = new QGroupBox(tr("Theme"));
     auto *themeLayout = new QFormLayout(themeGroup);
     m_editorTheme = new QComboBox;
-    m_editorTheme->addItems({
-        "Mou Fresh Air", "Mou Fresh Air+",
-        "Mou Night", "Mou Night+",
-        "Mou Paper", "Mou Paper+",
-        "Solarized (Dark)", "Solarized (Dark)+",
-        "Solarized (Light)", "Solarized (Light)+",
-        "Tomorrow", "Tomorrow+", "Tomorrow Blue",
-        "Writer", "Writer+"
-    });
+    m_editorTheme->addItems(Preferences::availableEditorThemes(m_prefs->configDir()));
     themeLayout->addRow(tr("Editor theme:"), m_editorTheme);
     layout->addWidget(themeGroup);
 
@@ -111,12 +106,14 @@ QWidget *PreferencesDialog::createEditorTab()
     auto *behaviorLayout = new QVBoxLayout(behaviorGroup);
     m_showWordCount = new QCheckBox(tr("Show word count in status bar"));
     m_syncScrolling = new QCheckBox(tr("Sync editor and preview scrolling"));
+    m_autoReload = new QCheckBox(tr("Auto-reload file silently when modified externally"));
     m_completeMatching = new QCheckBox(tr("Auto-complete matching brackets and quotes"));
     m_autoIncrementLists = new QCheckBox(tr("Auto-increment numbered lists"));
     m_convertTabs = new QCheckBox(tr("Convert tabs to spaces"));
     m_ensureNewline = new QCheckBox(tr("Ensure newline at end of file"));
     behaviorLayout->addWidget(m_showWordCount);
     behaviorLayout->addWidget(m_syncScrolling);
+    behaviorLayout->addWidget(m_autoReload);
     behaviorLayout->addWidget(m_completeMatching);
     behaviorLayout->addWidget(m_autoIncrementLists);
     behaviorLayout->addWidget(m_convertTabs);
@@ -177,11 +174,7 @@ QWidget *PreferencesDialog::createPreviewTab()
     auto *themeGroup = new QGroupBox(tr("Preview Theme"));
     auto *themeLayout = new QFormLayout(themeGroup);
     m_previewTheme = new QComboBox;
-    m_previewTheme->addItems({
-        "GitHub", "GitHub2", "GitHub-2020", "GitHub Tomorrow",
-        "Clearness", "Clearness Dark",
-        "Solarized (Light)", "Solarized (Dark)"
-    });
+    m_previewTheme->addItems(Preferences::availablePreviewThemes(m_prefs->configDir()));
     themeLayout->addRow(tr("CSS theme:"), m_previewTheme);
     layout->addWidget(themeGroup);
 
@@ -214,21 +207,62 @@ QWidget *PreferencesDialog::createPreviewTab()
     codeLayout->addRow(m_lineNumbers);
     layout->addWidget(codeGroup);
 
-    // Advanced rendering
-    auto *advGroup = new QGroupBox(tr("Advanced"));
-    auto *advLayout = new QVBoxLayout(advGroup);
-    m_mathJax = new QCheckBox(tr("MathJax (math notation rendering)"));
-    m_mathJaxInline = new QCheckBox(tr("  Allow inline $...$ math"));
-    m_mermaid = new QCheckBox(tr("Mermaid (diagrams)"));
-    m_graphviz = new QCheckBox(tr("Graphviz (dot diagrams)"));
-    advLayout->addWidget(m_mathJax);
-    advLayout->addWidget(m_mathJaxInline);
-    advLayout->addWidget(m_mermaid);
-    advLayout->addWidget(m_graphviz);
-    layout->addWidget(advGroup);
+    // Diagrams & Math
+    auto *diagGroup = new QGroupBox(tr("Math & Diagrams"));
+    auto *diagLayout = new QVBoxLayout(diagGroup);
+    m_mathJax = new QCheckBox(tr("Enable MathJax rendering"));
+    m_mathJaxInline = new QCheckBox(tr("Use single $ for inline math"));
+    m_mermaid = new QCheckBox(tr("Render Mermaid diagrams"));
+    m_graphviz = new QCheckBox(tr("Render Graphviz diagrams"));
+    diagLayout->addWidget(m_mathJax);
+    diagLayout->addWidget(m_mathJaxInline);
+    diagLayout->addWidget(m_mermaid);
+    diagLayout->addWidget(m_graphviz);
+    layout->addWidget(diagGroup);
 
-    // Enable/disable inline dollar based on MathJax toggle
-    connect(m_mathJax, &QCheckBox::toggled, m_mathJaxInline, &QCheckBox::setEnabled);
+    layout->addStretch();
+    return page;
+}
+
+// ---------------------------------------------------------------------------
+// Shortcuts tab
+// ---------------------------------------------------------------------------
+QWidget *PreferencesDialog::createShortcutsTab()
+{
+    auto *page = new QWidget;
+    auto *layout = new QVBoxLayout(page);
+
+    auto *group = new QGroupBox(tr("Customizable Shortcuts (Vim-safe defaults)"));
+    auto *form = new QFormLayout(group);
+
+    m_keyToggleEditor = new QKeySequenceEdit;
+    m_keyTogglePreview = new QKeySequenceEdit;
+    m_keyCopyForAi = new QKeySequenceEdit;
+    m_keyShowShortcuts = new QKeySequenceEdit;
+
+    form->addRow(tr("Toggle Editor pane:"), m_keyToggleEditor);
+    form->addRow(tr("Toggle Preview pane:"), m_keyTogglePreview);
+    form->addRow(tr("Copy Context for AI:"), m_keyCopyForAi);
+    form->addRow(tr("Keyboard Shortcuts sheet:"), m_keyShowShortcuts);
+
+    auto *resetBtn = new QPushButton(tr("Reset to Defaults"));
+    connect(resetBtn, &QPushButton::clicked, this, [this]() {
+        m_keyToggleEditor->setKeySequence(QKeySequence(QStringLiteral("Alt+E")));
+        m_keyTogglePreview->setKeySequence(QKeySequence(QStringLiteral("Alt+P")));
+        m_keyCopyForAi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+C")));
+        m_keyShowShortcuts->setKeySequence(QKeySequence(QStringLiteral("F1")));
+    });
+    form->addRow(QString(), resetBtn);
+
+    layout->addWidget(group);
+
+    auto *configNote = new QLabel(
+        tr("Config file: %1
+Custom themes folder: %2/themes/")
+            .arg(m_prefs->settingsFilePath(), m_prefs->configDir()));
+    configNote->setWordWrap(true);
+    configNote->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(configNote);
 
     layout->addStretch();
     return page;
@@ -240,9 +274,9 @@ QWidget *PreferencesDialog::createPreviewTab()
 void PreferencesDialog::loadSettings()
 {
     // Editor
-    QFont f = m_prefs->editorFont();
-    m_fontFamily->setCurrentFont(f);
-    m_fontSize->setValue(f.pointSize());
+    QFont font = m_prefs->editorFont();
+    m_fontFamily->setCurrentFont(font);
+    m_fontSize->setValue(font.pointSize());
     m_editorTheme->setCurrentText(m_prefs->editorStyleName());
     m_horizontalInset->setValue(m_prefs->editorHorizontalInset());
     m_verticalInset->setValue(m_prefs->editorVerticalInset());
@@ -252,6 +286,7 @@ void PreferencesDialog::loadSettings()
     m_editorOnRight->setChecked(m_prefs->editorOnRight());
     m_showWordCount->setChecked(m_prefs->editorShowWordCount());
     m_syncScrolling->setChecked(m_prefs->editorSyncScrolling());
+    m_autoReload->setChecked(m_prefs->editorAutoReload());
     m_completeMatching->setChecked(m_prefs->editorCompleteMatchingCharacters());
     m_autoIncrementLists->setChecked(m_prefs->editorAutoIncrementNumberedLists());
     m_convertTabs->setChecked(m_prefs->editorConvertTabs());
@@ -275,7 +310,6 @@ void PreferencesDialog::loadSettings()
     m_hardWrap->setChecked(m_prefs->htmlHardWrap());
     m_mathJax->setChecked(m_prefs->htmlMathJax());
     m_mathJaxInline->setChecked(m_prefs->htmlMathJaxInlineDollar());
-    m_mathJaxInline->setEnabled(m_prefs->htmlMathJax());
     m_syntaxHighlight->setChecked(m_prefs->htmlSyntaxHighlighting());
     m_highlightTheme->setCurrentText(m_prefs->htmlHighlightingThemeName());
     m_lineNumbers->setChecked(m_prefs->htmlLineNumbers());
@@ -283,14 +317,20 @@ void PreferencesDialog::loadSettings()
     m_graphviz->setChecked(m_prefs->htmlGraphviz());
     m_frontMatter->setChecked(m_prefs->htmlDetectFrontMatter());
     m_renderTOC->setChecked(m_prefs->htmlRendersTOC());
+
+    // Shortcuts
+    m_keyToggleEditor->setKeySequence(QKeySequence(m_prefs->shortcutToggleEditor()));
+    m_keyTogglePreview->setKeySequence(QKeySequence(m_prefs->shortcutTogglePreview()));
+    m_keyCopyForAi->setKeySequence(QKeySequence(m_prefs->shortcutCopyForAi()));
+    m_keyShowShortcuts->setKeySequence(QKeySequence(m_prefs->shortcutShowShortcuts()));
 }
 
 void PreferencesDialog::applySettings()
 {
     // Editor
-    QFont f = m_fontFamily->currentFont();
-    f.setPointSize(m_fontSize->value());
-    m_prefs->setEditorFont(f);
+    QFont font = m_fontFamily->currentFont();
+    font.setPointSize(m_fontSize->value());
+    m_prefs->setEditorFont(font);
     m_prefs->setEditorStyleName(m_editorTheme->currentText());
     m_prefs->setEditorHorizontalInset(m_horizontalInset->value());
     m_prefs->setEditorVerticalInset(m_verticalInset->value());
@@ -300,6 +340,7 @@ void PreferencesDialog::applySettings()
     m_prefs->setEditorOnRight(m_editorOnRight->isChecked());
     m_prefs->setEditorShowWordCount(m_showWordCount->isChecked());
     m_prefs->setEditorSyncScrolling(m_syncScrolling->isChecked());
+    m_prefs->setEditorAutoReload(m_autoReload->isChecked());
     m_prefs->setEditorCompleteMatchingCharacters(m_completeMatching->isChecked());
     m_prefs->setEditorAutoIncrementNumberedLists(m_autoIncrementLists->isChecked());
     m_prefs->setEditorConvertTabs(m_convertTabs->isChecked());
@@ -330,4 +371,14 @@ void PreferencesDialog::applySettings()
     m_prefs->setHtmlGraphviz(m_graphviz->isChecked());
     m_prefs->setHtmlDetectFrontMatter(m_frontMatter->isChecked());
     m_prefs->setHtmlRendersTOC(m_renderTOC->isChecked());
+
+    // Shortcuts
+    m_prefs->setShortcutToggleEditor(
+        m_keyToggleEditor->keySequence().toString(QKeySequence::PortableText));
+    m_prefs->setShortcutTogglePreview(
+        m_keyTogglePreview->keySequence().toString(QKeySequence::PortableText));
+    m_prefs->setShortcutCopyForAi(
+        m_keyCopyForAi->keySequence().toString(QKeySequence::PortableText));
+    m_prefs->setShortcutShowShortcuts(
+        m_keyShowShortcuts->keySequence().toString(QKeySequence::PortableText));
 }

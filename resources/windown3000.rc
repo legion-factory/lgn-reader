@@ -1,21 +1,21 @@
-IDI_ICON1 ICON "icons\\windown3000.ico"
+IDI_ICON1 ICON "icons\\lgnreader.ico"
 
 1 VERSIONINFO
-FILEVERSION     3000,0,4,0
-PRODUCTVERSION  3000,0,4,0
+FILEVERSION     0,1,0,0
+PRODUCTVERSION  0,1,0,0
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
         BLOCK "040904E4"
         BEGIN
-            VALUE "CompanyName",      "WinDown3000"
-            VALUE "FileDescription",  "WinDown 3000 - Markdown Editor"
-            VALUE "FileVersion",      "3000.0.4"
-            VALUE "InternalName",     "WinDown3000"
-            VALUE "LegalCopyright",   "MIT License"
-            VALUE "OriginalFilename", "WinDown3000.exe"
-            VALUE "ProductName",      "WinDown 3000"
-            VALUE "ProductVersion",   "3000.0.4"
+            VALUE "CompanyName",      "Legion Factory"
+            VALUE "FileDescription",  "LgnReader - AI-Native Markdown Reader & Editor"
+            VALUE "FileVersion",      "0.1.0"
+            VALUE "InternalName",     "LgnReader"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Legion Factory / Andrei Viktorov (MIT License)"
+            VALUE "OriginalFilename", "LgnReader.exe"
+            VALUE "ProductName",      "LgnReader"
+            VALUE "ProductVersion",   "0.1.0"
         END
     END
     BLOCK "VarFileInfo"

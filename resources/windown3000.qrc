@@ -27,7 +27,8 @@
         <file alias="themes/Writer.style">themes/Writer.style</file>
         <file alias="themes/Writer+.style">themes/Writer+.style</file>
 
-        <!-- App icon -->
+        <!-- App icons -->
+        <file alias="icons/lgnreader.png">icons/lgnreader.png</file>
         <file alias="icons/windown3000.svg">icons/windown3000.svg</file>
 
         <!-- Toolbar icons (from MacDown 3000) -->

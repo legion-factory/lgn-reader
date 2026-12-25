@@ -145,6 +145,10 @@ void Document::renderNow()
 // ---------------------------------------------------------------------------
 void Document::onFileChanged(const QString &)
 {
+    if (!m_filePath.isEmpty() && QFileInfo::exists(m_filePath) &&
+        !m_fileWatcher.files().contains(m_filePath)) {
+        m_fileWatcher.addPath(m_filePath);
+    }
     emit fileChangedExternally();
 }
 

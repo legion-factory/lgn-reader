@@ -7,11 +7,12 @@ class Preferences;
 class QCheckBox;
 class QComboBox;
 class QFontComboBox;
+class QKeySequenceEdit;
 class QSpinBox;
 class QDoubleSpinBox;
 class QTabWidget;
 
-/// Full preferences dialog with tabs for Editor, Markdown, and Preview settings.
+/// Full preferences dialog with tabs for Editor, Markdown, Preview, and Shortcuts.
 class PreferencesDialog : public QDialog
 {
     Q_OBJECT
@@ -23,6 +24,7 @@ private:
     QWidget *createEditorTab();
     QWidget *createMarkdownTab();
     QWidget *createPreviewTab();
+    QWidget *createShortcutsTab();
     void loadSettings();
     void applySettings();
 
@@ -44,6 +46,7 @@ private:
     QCheckBox *m_autoIncrementLists;
     QCheckBox *m_convertTabs;
     QCheckBox *m_ensureNewline;
+    QCheckBox *m_autoReload;
 
     // Markdown tab
     QCheckBox *m_extTables;
@@ -70,4 +73,10 @@ private:
     QCheckBox *m_graphviz;
     QCheckBox *m_frontMatter;
     QCheckBox *m_renderTOC;
+
+    // Shortcuts tab
+    QKeySequenceEdit *m_keyToggleEditor;
+    QKeySequenceEdit *m_keyTogglePreview;
+    QKeySequenceEdit *m_keyCopyForAi;
+    QKeySequenceEdit *m_keyShowShortcuts;
 };

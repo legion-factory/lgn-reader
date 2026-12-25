@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(WinDown3000 VERSION 3000.0.4 LANGUAGES C CXX)
+project(LgnReader VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,7 +13,6 @@ set(CMAKE_AUTOUIC ON)
 option(WINDOWN_STATIC_BUILD "Build a fully static single-exe binary" OFF)
 option(WINDOWN_USE_WEBVIEW2  "Use Microsoft WebView2 instead of QWebEngine" OFF)
 
-# Auto-detect: default to WebView2 on Windows
 if(WIN32 AND NOT DEFINED WINDOWN_USE_WEBVIEW2)
     set(WINDOWN_USE_WEBVIEW2 ON)
 endif()
@@ -30,7 +29,7 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
-# Hoedown (Markdown parser – fetched at configure time)
+# Hoedown (Markdown parser - fetched at configure time)
 # ---------------------------------------------------------------------------
 include(FetchContent)
 
@@ -41,7 +40,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(hoedown)
 
-# Build Hoedown as a static library from its source files
 file(GLOB HOEDOWN_SOURCES "${hoedown_SOURCE_DIR}/src/*.c")
 add_library(hoedown STATIC ${HOEDOWN_SOURCES})
 target_include_directories(hoedown PUBLIC "${hoedown_SOURCE_DIR}/src")
@@ -53,7 +51,7 @@ if(WINDOWN_USE_WEBVIEW2 AND WIN32)
     FetchContent_Declare(
         webview2
         URL https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2792.45
-        URL_HASH SHA256=0  # update with real hash for production
+        URL_HASH SHA256=0
     )
     FetchContent_MakeAvailable(webview2)
 endif()
@@ -61,40 +59,42 @@ endif()
 # ---------------------------------------------------------------------------
 # Sources
 # ---------------------------------------------------------------------------
-set(WINDOWN_SOURCES
+set(LGNREADER_SOURCES
     src/main.cpp
-    src/MainWindow.h            src/MainWindow.cpp
+    src/AiContext.h             src/AiContext.cpp
+    src/CliOptions.h            src/CliOptions.cpp
     src/Document.h              src/Document.cpp
+    src/EasterEggWidget.h       src/EasterEggWidget.cpp
     src/Editor.h                src/Editor.cpp
     src/FindReplaceDialog.h     src/FindReplaceDialog.cpp
+    src/MainWindow.h            src/MainWindow.cpp
     src/MarkdownHighlighter.h   src/MarkdownHighlighter.cpp
     src/MarkdownRenderer.h      src/MarkdownRenderer.cpp
+    src/Preferences.h           src/Preferences.cpp
     src/PreferencesDialog.h     src/PreferencesDialog.cpp
     src/PreviewWidget.h         src/PreviewWidget.cpp
-    src/Preferences.h           src/Preferences.cpp
+    src/ShortcutsDialog.h       src/ShortcutsDialog.cpp
     src/ThemeParser.h           src/ThemeParser.cpp
 )
 
-# Windows resource file (icon + version info)
-# resources/icons/windown3000.ico is generated from windown3000.svg
 if(WIN32)
-    list(APPEND WINDOWN_SOURCES resources/windown3000.rc)
+    list(APPEND LGNREADER_SOURCES resources/windown3000.rc)
 endif()
 
 # ---------------------------------------------------------------------------
 # Resources
 # ---------------------------------------------------------------------------
-set(WINDOWN_RESOURCES resources/windown3000.qrc)
+set(LGNREADER_RESOURCES resources/windown3000.qrc)
 
 # ---------------------------------------------------------------------------
 # Core library (shared between app and tests)
 # ---------------------------------------------------------------------------
-set(WINDOWN_LIB_SOURCES ${WINDOWN_SOURCES})
-list(REMOVE_ITEM WINDOWN_LIB_SOURCES src/main.cpp)
+set(LGNREADER_LIB_SOURCES ${LGNREADER_SOURCES})
+list(REMOVE_ITEM LGNREADER_LIB_SOURCES src/main.cpp)
 
-add_library(WinDown3000Lib STATIC ${WINDOWN_LIB_SOURCES} ${WINDOWN_RESOURCES})
-target_include_directories(WinDown3000Lib PUBLIC src)
-target_link_libraries(WinDown3000Lib PUBLIC
+add_library(LgnReaderLib STATIC ${LGNREADER_LIB_SOURCES} ${LGNREADER_RESOURCES})
+target_include_directories(LgnReaderLib PUBLIC src)
+target_link_libraries(LgnReaderLib PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
@@ -102,34 +102,33 @@ target_link_libraries(WinDown3000Lib PUBLIC
 )
 
 if(WINDOWN_USE_WEBVIEW2 AND WIN32)
-    target_include_directories(WinDown3000Lib PUBLIC
+    target_include_directories(LgnReaderLib PUBLIC
         "${webview2_SOURCE_DIR}/build/native/include"
     )
-    target_link_directories(WinDown3000Lib PUBLIC
+    target_link_directories(LgnReaderLib PUBLIC
         "${webview2_SOURCE_DIR}/build/native/x64"
     )
-    target_link_libraries(WinDown3000Lib PUBLIC WebView2LoaderStatic.lib)
+    target_link_libraries(LgnReaderLib PUBLIC WebView2LoaderStatic.lib)
 else()
-    target_link_libraries(WinDown3000Lib PUBLIC Qt6::WebEngineWidgets)
+    target_link_libraries(LgnReaderLib PUBLIC Qt6::WebEngineWidgets)
 endif()
 
 # ---------------------------------------------------------------------------
 # Application target
 # ---------------------------------------------------------------------------
 if(WIN32)
-    qt_add_executable(WinDown3000 WIN32 src/main.cpp)
+    qt_add_executable(LgnReader WIN32 src/main.cpp)
 else()
-    qt_add_executable(WinDown3000 src/main.cpp)
+    qt_add_executable(LgnReader src/main.cpp)
 endif()
 
-target_link_libraries(WinDown3000 PRIVATE WinDown3000Lib)
+target_link_libraries(LgnReader PRIVATE LgnReaderLib)
 
 # ---------------------------------------------------------------------------
 # Install
 # ---------------------------------------------------------------------------
-install(TARGETS WinDown3000 RUNTIME DESTINATION bin)
+install(TARGETS LgnReader RUNTIME DESTINATION bin)
 
-# On Windows, bundle the WebView2Loader.dll if using dynamic linking
 if(WIN32 AND WINDOWN_USE_WEBVIEW2 AND NOT WINDOWN_STATIC_BUILD)
     install(FILES
         "${webview2_SOURCE_DIR}/build/native/x64/WebView2Loader.dll"
@@ -141,10 +140,10 @@ endif()
 # Static build configuration
 # ---------------------------------------------------------------------------
 if(WINDOWN_STATIC_BUILD AND WIN32)
-    set_target_properties(WinDown3000 PROPERTIES
+    set_target_properties(LgnReader PROPERTIES
         MSVC_RUNTIME_LIBRARY "MultiThreaded"
     )
-    target_link_options(WinDown3000 PRIVATE /LTCG /OPT:REF /OPT:ICF)
+    target_link_options(LgnReader PRIVATE /LTCG /OPT:REF /OPT:ICF)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -164,21 +163,21 @@ if(WINDOWN_BUILD_TESTS)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(googletest)
 
-    # Helper macro to add a test executable
-    macro(windown_add_test TEST_NAME TEST_SOURCE)
+    macro(lgnreader_add_test TEST_NAME TEST_SOURCE)
         add_executable(${TEST_NAME} ${TEST_SOURCE})
         target_link_libraries(${TEST_NAME} PRIVATE
-            WinDown3000Lib
+            LgnReaderLib
             GTest::gtest_main
             Qt6::Test
         )
         add_test(NAME ${TEST_NAME} COMMAND ${TEST_NAME})
     endmacro()
 
-    windown_add_test(test_markdown_renderer  tests/test_markdown_renderer.cpp)
-    windown_add_test(test_theme_parser       tests/test_theme_parser.cpp)
-    windown_add_test(test_preferences        tests/test_preferences.cpp)
-    windown_add_test(test_document           tests/test_document.cpp)
-    windown_add_test(test_editor             tests/test_editor.cpp)
-    windown_add_test(test_find_replace       tests/test_find_replace.cpp)
+    lgnreader_add_test(test_markdown_renderer  tests/test_markdown_renderer.cpp)
+    lgnreader_add_test(test_theme_parser       tests/test_theme_parser.cpp)
+    lgnreader_add_test(test_preferences        tests/test_preferences.cpp)
+    lgnreader_add_test(test_document           tests/test_document.cpp)
+    lgnreader_add_test(test_editor             tests/test_editor.cpp)
+    lgnreader_add_test(test_find_replace       tests/test_find_replace.cpp)
+    lgnreader_add_test(test_lgn_features       tests/test_lgn_features.cpp)
 endif()

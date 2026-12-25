@@ -1,18 +1,23 @@
 #pragma once
 
+#include "CliOptions.h"
+
 #include <QMainWindow>
 #include <QTimer>
 
 class Document;
+class EasterEggWidget;
 class Editor;
 class FindReplaceDialog;
 class PreviewWidget;
 class Preferences;
 
+class QAction;
 class QLabel;
 class QSplitter;
+class QStackedWidget;
 
-/// Main application window with split-pane editor and preview.
+/// Main application window with split-pane editor, preview, and cyberpunk easter egg.
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -22,6 +27,8 @@ public:
     ~MainWindow() override;
 
     void openFile(const QString &path);
+    void applyLaunchMode(LaunchMode mode);
+    void goToLine(int line);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -34,6 +41,8 @@ private:
     void createMenus();
     void createToolBar();
     void createStatusBar();
+    void applyShortcuts();
+    void updatePaneVisibility();
     void restoreWindowState();
     void saveWindowState();
 
@@ -45,6 +54,9 @@ private:
     void onExportHtml();
     void onExportPdf();
     void onFindReplace();
+    void onCopyForAi();
+    void onShowShortcuts();
+    void onOpenConfigFolder();
     void onTextChanged();
     void onHtmlReady(const QString &html);
     void onPreferencesDialog();
@@ -55,6 +67,7 @@ private:
     void onCheckboxToggled(int index);
     void onPreviewTextDoubleClicked(const QString &text);
     void onFileChangedExternally();
+    void performExternalReload();
     void onWordCountChanged(int words, int chars);
     void updateTitle();
     bool maybeSave();
@@ -65,11 +78,25 @@ private:
     Editor *m_editor;
     PreviewWidget *m_preview;
     QSplitter *m_splitter;
+    EasterEggWidget *m_easterEgg;
+    QStackedWidget *m_centralStack;
     QLabel *m_wordCountLabel;
     FindReplaceDialog *m_findReplace = nullptr;
 
+    // Actions with customizable shortcuts
+    QAction *m_actToggleEditor = nullptr;
+    QAction *m_actTogglePreview = nullptr;
+    QAction *m_actCopyForAi = nullptr;
+    QAction *m_actShowShortcuts = nullptr;
+    QAction *m_layoutToggleEditorAct = nullptr;
+    QAction *m_layoutTogglePreviewAct = nullptr;
+
     // State
+    bool m_editorVisible = true;
+    bool m_previewVisible = true;
+    bool m_modeOverridden = false;
     bool m_syncingScroll = false;
     qreal m_lastPreviewScroll = 0.0;
     QTimer *m_scrollSyncTimer = nullptr;
+    QTimer *m_externalReloadTimer = nullptr;
 };

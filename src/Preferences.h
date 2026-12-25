@@ -1,9 +1,13 @@
 #pragma once
 
-#include <QSettings>
-#include <QString>
+#include <QByteArray>
+#include <QFileSystemWatcher>
 #include <QFont>
 #include <QObject>
+#include <QSettings>
+#include <QString>
+#include <QStringList>
+#include <QTimer>
 
 class Preferences : public QObject
 {
@@ -11,6 +15,24 @@ class Preferences : public QObject
 
 public:
     explicit Preferences(QObject *parent = nullptr);
+    explicit Preferences(const QString &configDir, QObject *parent = nullptr);
+
+    // -- Config & Theme discovery --
+    static QString resolveConfigDir();
+    static QString defaultSettingsFilePath();
+    static bool ensureConfigDirectories(const QString &configDir);
+    static QStringList builtInEditorThemes();
+    static QStringList builtInPreviewThemes();
+    static QStringList availableEditorThemes(const QString &configDir = QString());
+    static QStringList availablePreviewThemes(const QString &configDir = QString());
+    static QString resolveEditorThemePath(const QString &themeName, const QString &configDir = QString());
+    static QString resolvePreviewThemePath(const QString &themeName, const QString &configDir = QString());
+
+    QString configDir() const { return m_configDir; }
+    QString settingsFilePath() const { return m_settingsFilePath; }
+    void startWatchingConfig();
+    void reload();
+    void sync();
 
     // -- Editor --
     QString editorStyleName() const;
@@ -54,6 +76,9 @@ public:
 
     bool editorEnsuresNewlineAtEndOfFile() const;
     void setEditorEnsuresNewlineAtEndOfFile(bool ensure);
+
+    bool editorAutoReload() const;
+    void setEditorAutoReload(bool autoReload);
 
     // -- Markdown extensions --
     bool extensionTables() const;
@@ -123,9 +148,49 @@ public:
     bool htmlRendersTOC() const;
     void setHtmlRendersTOC(bool on);
 
+    // -- Window & Pane visibility --
+    bool windowEditorVisible() const;
+    void setWindowEditorVisible(bool visible);
+
+    bool windowPreviewVisible() const;
+    void setWindowPreviewVisible(bool visible);
+
+    QByteArray windowGeometry() const;
+    void setWindowGeometry(const QByteArray &data);
+
+    QByteArray windowState() const;
+    void setWindowState(const QByteArray &data);
+
+    QByteArray windowSplitterState() const;
+    void setWindowSplitterState(const QByteArray &data);
+
+    // -- Shortcuts (Vim-safe defaults) --
+    QString shortcutToggleEditor() const;
+    void setShortcutToggleEditor(const QString &seq);
+
+    QString shortcutTogglePreview() const;
+    void setShortcutTogglePreview(const QString &seq);
+
+    QString shortcutCopyForAi() const;
+    void setShortcutCopyForAi(const QString &seq);
+
+    QString shortcutShowShortcuts() const;
+    void setShortcutShowShortcuts(const QString &seq);
+
+    void resetShortcutsToDefaults();
+
 signals:
     void changed();
+    void externalConfigChanged();
 
 private:
+    void setupWatcherPaths();
+    void markSelfWrite();
+
+    QString m_configDir;
+    QString m_settingsFilePath;
     QSettings m_settings;
+    QFileSystemWatcher *m_configWatcher = nullptr;
+    QTimer *m_reloadDebounce = nullptr;
+    bool m_selfWritePending = false;
 };

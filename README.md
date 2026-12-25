@@ -1,149 +1,34 @@
-# WinDown 3000
+# LgnReader
 
-### The fastest way to view and edit Markdown.
+**LgnReader** is a fast, lightweight, **AI-native** Markdown reader and editor for Windows by [Legion Factory](https://legion-factory.dev).
 
-[![Build](https://github.com/andrewhofmann/WinDown3000/workflows/Build/badge.svg)](https://github.com/andrewhofmann/WinDown3000/actions)
-[![GitHub release](https://img.shields.io/github/v/release/andrewhofmann/WinDown3000)](https://github.com/andrewhofmann/WinDown3000/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/andrewhofmann/WinDown3000/total)](https://github.com/andrewhofmann/WinDown3000/releases)
+Built as a focused fork of [WinDown 3000](https://github.com/andrewhofmann/WinDown3000) (incorporating the `Document::startNew()` fix from [danielwjohnston/WinDown3000](https://github.com/danielwjohnston/WinDown3000)), LgnReader fixes the needless save prompt on launch while keeping full **Solarized Dark** support and adding first-class ergonomics for humans working alongside AI agents.
+
+## Key Features (v0.1.0)
+
+- **Instant double-click `.md` opening:** No bogus "Save changes to Welcome document?" prompt, plus fixed `File → New` path handling.
+- **Built-in Solarized Dark + custom `themes/`:** Ships with Solarized Dark (editor & preview) and automatically discovers custom `.style` and `.css` themes in your config folder with live hot-reload.
+- **Text-based `settings.ini` (no Registry hacks):** Easy to read, version, or let your AI agent customize. Changes hot-reload automatically.
+- **Silent Auto-Reload:** Watches the open `.md` file with a 350 ms debounce and silently refreshes when an AI agent or external tool updates it on disk (while keeping unsaved human edits safe).
+- **Copy Context for AI (`Ctrl+Shift+C`):** Copies the file path, line numbers, and fenced Markdown selection from either the editor or preview pane ready to paste into any AI chat.
+- **Vim-safe customizable shortcuts + Cheat Sheet (`F1`):** Defaults avoid Vim conflicts (`Alt+E` Toggle Editor, `Alt+P` Toggle Preview, `Ctrl+Shift+C` Copy for AI, `F1` Shortcuts sheet). Rebindable in **Preferences → Shortcuts**.
+- **Remembered pane layout + Cyberpunk Easter Egg:** Remembers your editor/preview visibility across launches, and shows a terminal easter egg with live shortcut hints and restore buttons if both panes are hidden.
+- **Agent-friendly CLI:** Supports `file.md:42`, `--line N`, `--mode preview|editor|split`, and `--check-config`.
+- **Zero-admin Windows setup:** Includes `install.ps1` / `uninstall.ps1` for Start Menu (Flow Launcher ready), user `PATH`, and `.md` association.
+- **AI Agent docs & Skill:** Includes [`AGENTS.md`](AGENTS.md) and [`skills/show-markdown/SKILL.md`](skills/show-markdown/SKILL.md).
+
+## Quick Start (Windows 10/11 x64)
+
+1. Download the portable ZIP (`LgnReader-0.1.0-Windows-x64.zip`) and extract it (e.g. to `%LOCALAPPDATA%\Programs\LgnReader`).
+2. Run `LgnReader.exe` directly, or run `install.ps1` for Start Menu / Flow Launcher / `PATH` / `.md` integration.
+3. Want your AI agent to install or theme it for you? Point your agent to [`AGENTS.md`](AGENTS.md).
+
+## Credits & License
+
+LgnReader is licensed under the **MIT License** (see [`LICENSE/lgnreader.txt`](LICENSE/lgnreader.txt)).
+
+LgnReader is a fork of **WinDown 3000** by Andrew Hofmann (with the `Document::startNew()` fix by `danielwjohnston`), which is based on **MacDown 3000** by Schuyler Erle and **MacDown** by Tzu-ping Chung. All upstream and bundled third-party licenses are preserved intact in the [`LICENSE/`](LICENSE/) directory.
 
 ---
 
-### Download
-
-| Platform | Download | Notes |
-|----------|----------|-------|
-| **macOS** | [WinDown3000-macOS.dmg](https://github.com/andrewhofmann/WinDown3000/releases/latest/download/WinDown3000-macOS.dmg) | Drag to Applications |
-| **Windows** | [WinDown3000-SingleFile.exe](https://github.com/andrewhofmann/WinDown3000/releases/latest/download/WinDown3000-SingleFile.exe) | Single file, no install needed |
-| Windows (zip) | [WinDown3000-Windows-x64.zip](https://github.com/andrewhofmann/WinDown3000/releases/latest/download/WinDown3000-Windows-x64.zip) | Extract and run |
-| Windows (installer) | [WinDown3000-Setup.exe](https://github.com/andrewhofmann/WinDown3000/releases/latest) | Start Menu + .md file association |
-
----
-
-## What is WinDown 3000?
-
-WinDown 3000 is a free, lightweight **Markdown viewer and editor** for macOS and Windows. Open any `.md` file and instantly see a beautifully rendered preview alongside the source. No bloat, no account required, no internet needed.
-
-Built with C++ and Qt for native speed. Based on [MacDown 3000](https://github.com/schuyler/macdown3000), the popular macOS Markdown editor.
-
-### Use it to
-
-- **View** README files, documentation, notes, and any Markdown content with live-rendered preview
-- **Edit** Markdown with syntax highlighting, auto-completion, and instant preview
-- **Export** your documents to HTML or PDF
-- **Present** technical docs with code highlighting, math notation, and diagrams
-
-### Why WinDown 3000?
-
-| | WinDown 3000 | VS Code | Notepad++ | Online editors |
-|---|---|---|---|---|
-| Single file, no install | Yes | No | No | N/A |
-| Instant live preview | Yes | Extension needed | No | Some |
-| Math/diagram support | Yes | Extension needed | No | Some |
-| Works offline | Yes | Yes | Yes | No |
-| Lightweight | ~30 MB | ~400 MB | ~5 MB | N/A |
-| Free & open source | Yes | Yes | Yes | Varies |
-
-## Features
-
-### Instant Markdown Preview
-
-Open a file and see it rendered in real time, side-by-side with the source. The split-pane view with synchronized scrolling makes it easy to read and edit at the same time.
-
-### Full Markdown Support
-
-- **GitHub Flavored Markdown** — tables, strikethrough, autolinks, task lists
-- **Fenced code blocks** with language identifiers
-- **Footnotes**, superscript, highlight, and underline extensions
-- **CommonMark** compatible
-
-### Code Syntax Highlighting
-
-Code blocks are highlighted in both the editor and preview using [Prism](https://prismjs.com), supporting 200+ programming languages.
-
-### Math, Diagrams, and More
-
-- **Math notation** via MathJax — `$$E=mc^2$$`, `\[...\]`, `\(...\)`
-- **Mermaid diagrams** — flowcharts, sequence diagrams, Gantt charts
-- **Graphviz** — dot language diagrams
-- **Jekyll front-matter** detection
-
-### Editor Features
-
-- **15 editor themes** — Tomorrow, Solarized, Mou, Writer, and more
-- **8 preview CSS themes** — GitHub, Clearness, Solarized
-- **Auto-completion** — bracket/quote pairing, smart list continuation
-- **Find and Replace** — with regex, case-sensitive, and whole-word options
-- **Formatting toolbar** — bold, italic, headings, lists, links, code
-- **Keyboard shortcuts** — full set for efficient editing
-- **Word count** — live word and character count
-- **Drag-and-drop** — open files by dropping onto the window
-- **Export** — HTML and PDF
-
-### Customizable
-
-Full preferences dialog with control over every aspect: font, theme, margins, Markdown extensions, preview rendering, code highlighting, and more.
-
-## System Requirements
-
-- **macOS** 11.0 (Big Sur) or later
-- **Windows** 10 or later (x64)
-- No other dependencies
-
-## Building from Source
-
-### Requirements
-
-- CMake 3.21+
-- Qt 6.5+ (with WebEngine module)
-- C++17 compiler (MSVC 2019+)
-
-### Build
-
-```bash
-git clone https://github.com/andrewhofmann/WinDown3000.git
-cd WinDown3000
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release
-ctest --test-dir build --build-config Release --output-on-failure
-```
-
-## Architecture
-
-WinDown 3000 is a ground-up C++/Qt port of MacDown 3000 (Objective-C/Cocoa):
-
-| Component | Technology |
-|---|---|
-| Markdown parsing | [Hoedown](https://github.com/hoedown/hoedown) (C library) |
-| Editor | QPlainTextEdit + QSyntaxHighlighter |
-| Preview | WebView2 (Windows) / QWebEngineView (dev) |
-| Code highlighting | [Prism.js](https://prismjs.com) |
-| Math rendering | [MathJax](https://www.mathjax.org) |
-| Diagrams | [Mermaid](https://mermaid.js.org) + Graphviz |
-| Settings | QSettings |
-
-## Testing
-
-128 tests across 6 test suites run on every commit:
-
-```
-test_markdown_renderer  — 35 tests (rendering, extensions, templates)
-test_theme_parser       —  9 tests (theme file parsing)
-test_preferences        — 35 tests (defaults, persistence, signals)
-test_document           — 16 tests (file I/O, state management)
-test_editor             — 20 tests (editing, auto-complete, formatting)
-test_find_replace       — 13 tests (search, replace, regex)
-```
-
-## License
-
-MIT License. See the `LICENSE` directory for details.
-
-## Credits
-
-- [MacDown 3000](https://github.com/schuyler/macdown3000) by Schuyler Erle
-- [MacDown](https://macdown.uranusjr.com) by Tzu-ping Chung
-- [Mou](http://25.io/mou/) by Chen Luo
-
-## Contributing
-
-Contributions welcome! [File an issue](https://github.com/andrewhofmann/WinDown3000/issues/new) for bugs, features, or questions.
+Made by [Legion Factory](https://legion-factory.dev).

@@ -124,6 +124,11 @@ void PreviewWidget::printToPdf(const QString &filePath)
     }
 }
 
+QString PreviewWidget::selectedText() const
+{
+    return QString();
+}
+
 #else
 // =========================================================================
 // QWebEngineView implementation (fallback for non-Windows / development)
@@ -297,6 +302,11 @@ void PreviewWidget::printToPdf(const QString &filePath)
             this, [this](const QString &, bool success) {
                 emit pdfExportFinished(success);
             });
+}
+
+QString PreviewWidget::selectedText() const
+{
+    return m_webView ? m_webView->selectedText() : QString();
 }
 
 #endif // WINDOWN_USE_WEBVIEW2
