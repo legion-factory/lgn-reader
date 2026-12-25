@@ -72,11 +72,8 @@ EasterEggWidget::EasterEggWidget(QWidget *parent)
     banner->setAlignment(Qt::AlignCenter);
 
     auto *lore = new QLabel(
-        tr("All viewports detached. The agents are still on watch
-"
-           "and your Markdown is safe in memory.
-
-"
+        tr("All viewports detached. The agents are still on watch\n"
+           "and your Markdown is safe in memory.\n\n"
            "> status: standing by for human input_"),
         card);
     lore->setObjectName(QStringLiteral("lore"));
@@ -106,8 +103,8 @@ EasterEggWidget::EasterEggWidget(QWidget *parent)
 
     auto *footer = new QLabel(
         QStringLiteral("LgnReader by Legion Factory  |  "
-                       "<a style="color:#2aa198; text-decoration:none;" "
-                       "href="https://legion-factory.dev">legion-factory.dev</a>"),
+                       "<a style=\"color:#2aa198; text-decoration:none;\" "
+                       "href=\"https://legion-factory.dev\">legion-factory.dev</a>"),
         card);
     footer->setObjectName(QStringLiteral("footerLink"));
     footer->setAlignment(Qt::AlignCenter);

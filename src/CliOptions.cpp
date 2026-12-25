@@ -23,9 +23,7 @@ QString ConfigCheckResult::formatReport() const
         lines << QStringLiteral("  [WARN] %1").arg(line);
     for (const QString &line : errors)
         lines << QStringLiteral("  [ERR]  %1").arg(line);
-    return lines.join(QLatin1Char('
-')) + QLatin1Char('
-');
+    return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
 }
 
 namespace Cli {
@@ -41,7 +39,6 @@ FileTarget parseFileTarget(const QString &arg)
     if (colonIdx <= 1)
         return target;
 
-    // Also guard against a colon right before path separator (unlikely after drive check, but safe)
     QString suffix = arg.mid(colonIdx + 1);
     if (suffix.isEmpty())
         return target;

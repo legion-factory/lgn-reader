@@ -105,48 +105,23 @@ MainWindow::MainWindow(QWidget *parent)
     // Welcome content for new documents (unmodified via Document::startNew)
     if (m_document->isUntitled()) {
         QString welcome =
-            "# Welcome to LgnReader
-
-"
+            "# Welcome to LgnReader\n\n"
             "Lightweight, AI-native Markdown reader & editor by "
-            "[Legion Factory](https://legion-factory.dev).
-
-"
-            "## Quick Shortcuts
-
-"
-            "- **Alt+E** — Toggle Editor pane
-"
-            "- **Alt+P** — Toggle Preview pane
-"
-            "- **Ctrl+Shift+C** — Copy selected context for AI
-"
-            "- **F1** — Open Keyboard Shortcuts cheat sheet
-
-"
-            "## Features
-
-"
-            "- **Bold**, *italic*, ~~strikethrough~~
-"
-            "- Task lists:
-"
-            "  - [x] Solarized Dark & custom `themes/`
-"
-            "  - [x] Silent auto-reload on external edits
-"
-            "  - [x] Text-based `settings.ini` for AI agent customization
-"
-            "  - [ ] Open your next Markdown document
-
-"
-            "## Code
-
-"
-            "```python
-print("Hello from LgnReader 0.1.0!")
-```
-";
+            "[Legion Factory](https://legion-factory.dev).\n\n"
+            "## Quick Shortcuts\n\n"
+            "- **Alt+E** — Toggle Editor pane\n"
+            "- **Alt+P** — Toggle Preview pane\n"
+            "- **Ctrl+Shift+C** — Copy selected context for AI\n"
+            "- **F1** — Open Keyboard Shortcuts cheat sheet\n\n"
+            "## Features\n\n"
+            "- **Bold**, *italic*, ~~strikethrough~~\n"
+            "- Task lists:\n"
+            "  - [x] Solarized Dark & custom `themes/`\n"
+            "  - [x] Silent auto-reload on external edits\n"
+            "  - [x] Text-based `settings.ini` for AI agent customization\n"
+            "  - [ ] Open your next Markdown document\n\n"
+            "## Code\n\n"
+            "```python\nprint(\"Hello from LgnReader 0.1.0!\")\n```\n";
         m_editor->blockSignals(true);
         m_editor->setPlainText(welcome);
         QTextCursor welcomeCur = m_editor->textCursor();
@@ -398,8 +373,7 @@ bool MainWindow::maybeSave()
         return true;
 
     auto ret = QMessageBox::warning(this, tr("LgnReader"),
-        tr("The document has been modified.
-"
+        tr("The document has been modified.\n"
            "Do you want to save your changes?"),
         QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
 
@@ -526,10 +500,8 @@ void MainWindow::onPreviewTextDoubleClicked(const QString &data)
     QString searchText = text;
     found = m_editor->find(searchText);
 
-    if (!found && searchText.contains('
-')) {
-        searchText = searchText.section('
-', 0, 0).trimmed();
+    if (!found && searchText.contains('\n')) {
+        searchText = searchText.section('\n', 0, 0).trimmed();
         cur.setPosition(searchStart);
         m_editor->setTextCursor(cur);
         found = m_editor->find(searchText);
@@ -597,8 +569,7 @@ void MainWindow::performExternalReload()
     }
 
     auto ret = QMessageBox::information(this, tr("File Changed"),
-        tr("The file has been modified outside LgnReader.
-"
+        tr("The file has been modified outside LgnReader.\n"
            "Do you want to reload it?"),
         QMessageBox::Yes | QMessageBox::No);
 
@@ -707,7 +678,7 @@ void MainWindow::createMenus()
             QTextCursor cur = m_editor->textCursor();
             cur.movePosition(QTextCursor::StartOfBlock);
             QString line = cur.block().text();
-            static QRegularExpression headRe(R"(^#{1,6}s+)");
+            static QRegularExpression headRe(R"(^#{1,6}\s+)");
             auto match = headRe.match(line);
             if (match.hasMatch()) {
                 cur.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, match.capturedLength());
@@ -725,9 +696,7 @@ void MainWindow::createMenus()
         m_editor->textCursor().insertText("![alt](url)");
     }, QKeySequence(tr("Ctrl+Shift+I")));
     formatMenu->addAction(tr("Insert &Code Block"), m_editor, [this]() {
-        m_editor->textCursor().insertText("```
-
-```");
+        m_editor->textCursor().insertText("```\n\n```");
     });
 
     // View menu
@@ -749,10 +718,10 @@ void MainWindow::createMenus()
             tr("<h2>LgnReader</h2>"
                "<p>Version %1</p>"
                "<p>Lightweight, AI-native Markdown reader and editor by "
-               "<a href="https://legion-factory.dev">Legion Factory</a>.</p>"
+               "<a href=\"https://legion-factory.dev\">Legion Factory</a>.</p>"
                "<p>Fork of WinDown 3000 by Andrew Hofmann (with document-state fix by danielwjohnston), "
                "based on MacDown 3000 by Schuyler Erle and MacDown by Tzu-ping Chung.</p>"
-               "<p><a href="https://github.com/legion-factory/lgn-reader">"
+               "<p><a href=\"https://github.com/legion-factory/lgn-reader\">"
                "github.com/legion-factory/lgn-reader</a></p>"
                "<p>Licensed under the MIT License.</p>")
             .arg(QApplication::applicationVersion()));
@@ -806,7 +775,7 @@ void MainWindow::createToolBar()
         QTextCursor cur = m_editor->textCursor();
         cur.movePosition(QTextCursor::StartOfBlock);
         QString line = cur.block().text();
-        static QRegularExpression headRe(R"(^#{1,6}s+)");
+        static QRegularExpression headRe(R"(^#{1,6}\s+)");
         auto match = headRe.match(line);
         if (match.hasMatch()) {
             cur.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, match.capturedLength());
@@ -841,9 +810,7 @@ void MainWindow::createToolBar()
         if (cur.hasSelection()) {
             cur.insertText("`" + cur.selectedText() + "`");
         } else {
-            cur.insertText("```
-
-```");
+            cur.insertText("```\n\n```");
             cur.movePosition(QTextCursor::Up);
             m_editor->setTextCursor(cur);
         }

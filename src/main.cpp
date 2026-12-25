@@ -40,8 +40,7 @@ int main(int argc, char *argv[])
         attachParentConsoleIfNeeded();
 #endif
         QTextStream err(stderr);
-        err << "Error: " << opts.errorMessage << "
-";
+        err << "Error: " << opts.errorMessage << "\n";
         return 1;
     }
 
@@ -59,8 +58,7 @@ int main(int argc, char *argv[])
         attachParentConsoleIfNeeded();
 #endif
         QTextStream out(stdout);
-        out << app.applicationName() << " " << app.applicationVersion() << "
-";
+        out << app.applicationName() << " " << app.applicationVersion() << "\n";
         return 0;
     }
 

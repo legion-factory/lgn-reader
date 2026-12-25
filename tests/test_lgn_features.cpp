@@ -90,7 +90,6 @@ TEST(LgnPreferencesTest, VimSafeShortcutDefaultsAndPersistence) {
         p.sync();
     }
 
-    // Verify written to text settings.ini and reloaded cleanly
     QString iniPath = QDir(dir.path()).filePath("settings.ini");
     EXPECT_TRUE(QFile::exists(iniPath));
 
@@ -109,20 +108,14 @@ TEST(LgnPreferencesTest, CustomThemeDiscoveryAndCheckConfig) {
     ASSERT_TRUE(dir.isValid());
     ASSERT_TRUE(Preferences::ensureConfigDirectories(dir.path()));
 
-    // Write a custom editor theme and preview CSS
     QFile edFile(QDir(dir.path()).filePath("themes/editor/CyberNeon.style"));
     ASSERT_TRUE(edFile.open(QIODevice::WriteOnly | QIODevice::Text));
-    QTextStream(&edFile) << "editor
-foreground: eee8d5
-background: 002b36
-caret: 2aa198
-";
+    QTextStream(&edFile) << "editor\nforeground: eee8d5\nbackground: 002b36\ncaret: 2aa198\n";
     edFile.close();
 
     QFile pvFile(QDir(dir.path()).filePath("themes/preview/CyberNeon.css"));
     ASSERT_TRUE(pvFile.open(QIODevice::WriteOnly | QIODevice::Text));
-    QTextStream(&pvFile) << "body { background: #002b36; color: #eee8d5; }
-";
+    QTextStream(&pvFile) << "body { background: #002b36; color: #eee8d5; }\n";
     pvFile.close();
 
     QStringList edThemes = Preferences::availableEditorThemes(dir.path());
@@ -140,7 +133,6 @@ caret: 2aa198
     ConfigCheckResult okRes = Cli::checkConfig(dir.path());
     EXPECT_TRUE(okRes.ok) << okRes.formatReport().toStdString();
 
-    // Missing theme should fail checkConfig
     p.setEditorStyleName("NonExistentTheme123");
     p.sync();
     ConfigCheckResult badRes = Cli::checkConfig(dir.path());
@@ -152,33 +144,19 @@ caret: 2aa198
 // Copy Context for AI formatting
 // ---------------------------------------------------------------------------
 TEST(AiContextTest, EmptySelectionCopiesFilePathOnly) {
-    QString out = AiContext::formatSnippet(R"(C:docsspec.md)", "");
-    EXPECT_EQ(out, "File: `C:\docs\spec.md`");
+    QString out = AiContext::formatSnippet(R"(C:\docs\spec.md)", "");
+    EXPECT_EQ(out, QStringLiteral("File: `C:\\docs\\spec.md`"));
 }
 
 TEST(AiContextTest, SelectionWithNestedBackticksUsesLongerFence) {
-    QString snippet = "Example:
-```python
-print(1)
-```";
+    QString snippet = QStringLiteral("Example:\n```python\nprint(1)\n```");
     QString out = AiContext::formatSnippet("/work/a.md", snippet, 10, 13);
-    EXPECT_TRUE(out.startsWith("File: `/work/a.md` (lines 10-13)
-
-````markdown
-"));
-    EXPECT_TRUE(out.endsWith("
-````
-"));
+    EXPECT_TRUE(out.startsWith(QStringLiteral("File: `/work/a.md` (lines 10-13)\n\n````markdown\n")));
+    EXPECT_TRUE(out.endsWith(QStringLiteral("\n````\n")));
 }
 
 TEST(AiContextTest, LocateTextLinesUniqueVsAmbiguous) {
-    QString md = "# Title
-
-First line
-Unique target
-Repeated
-Repeated
-";
+    QString md = "# Title\n\nFirst line\nUnique target\nRepeated\nRepeated\n";
     auto u = AiContext::locateTextLines(md, "Unique target");
     EXPECT_EQ(u.first, 4);
     EXPECT_EQ(u.second, 4);

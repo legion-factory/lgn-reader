@@ -257,8 +257,7 @@ QWidget *PreferencesDialog::createShortcutsTab()
     layout->addWidget(group);
 
     auto *configNote = new QLabel(
-        tr("Config file: %1
-Custom themes folder: %2/themes/")
+        tr("Config file: %1\nCustom themes folder: %2/themes/")
             .arg(m_prefs->settingsFilePath(), m_prefs->configDir()));
     configNote->setWordWrap(true);
     configNote->setTextInteractionFlags(Qt::TextSelectableByMouse);

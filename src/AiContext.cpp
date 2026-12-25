@@ -47,19 +47,12 @@ QString formatSnippet(const QString &filePath,
 
     QString body = selectedText;
     // Normalize Qt paragraph separator if copied from QTextCursor::selectedText()
-    body.replace(QChar(0x2029), QLatin1Char('
-'));
+    body.replace(QChar(0x2029), QLatin1Char('\n'));
 
-    QString out = header + QStringLiteral("
-
-") + fence + QStringLiteral("markdown
-") + body;
-    if (!body.endsWith(QLatin1Char('
-')))
-        out += QLatin1Char('
-');
-    out += fence + QLatin1Char('
-');
+    QString out = header + QStringLiteral("\n\n") + fence + QStringLiteral("markdown\n") + body;
+    if (!body.endsWith(QLatin1Char('\n')))
+        out += QLatin1Char('\n');
+    out += fence + QLatin1Char('\n');
     return out;
 }
 
@@ -71,11 +64,8 @@ QPair<int, int> locateTextLines(const QString &fullMarkdown, const QString &need
 
     QString query = trimmed;
     int firstIdx = fullMarkdown.indexOf(query);
-    if (firstIdx < 0 && query.contains(QLatin1Char('
-'))) {
-        // Fallback to first non-empty line if multiline rendered text doesn't match raw syntax
-        const QStringList lines = query.split(QLatin1Char('
-'), Qt::SkipEmptyParts);
+    if (firstIdx < 0 && query.contains(QLatin1Char('\n'))) {
+        const QStringList lines = query.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
         if (!lines.isEmpty()) {
             query = lines.first().trimmed();
             firstIdx = fullMarkdown.indexOf(query);
@@ -85,15 +75,12 @@ QPair<int, int> locateTextLines(const QString &fullMarkdown, const QString &need
     if (firstIdx < 0)
         return {0, 0};
 
-    // Require unique match so we never report misleading line numbers
     int secondIdx = fullMarkdown.indexOf(query, firstIdx + 1);
     if (secondIdx >= 0)
         return {0, 0};
 
-    int startLine = fullMarkdown.left(firstIdx).count(QLatin1Char('
-')) + 1;
-    int spanNewlines = trimmed.count(QLatin1Char('
-'));
+    int startLine = fullMarkdown.left(firstIdx).count(QLatin1Char('\n')) + 1;
+    int spanNewlines = trimmed.count(QLatin1Char('\n'));
     int endLine = startLine + spanNewlines;
     return {startLine, endLine};
 }
