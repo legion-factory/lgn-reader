@@ -15,16 +15,15 @@ EasterEggWidget::EasterEggWidget(QWidget *parent)
         "QFrame#terminalCard {"
         "  background-color: #073642;"
         "  border: 1px solid #2aa198;"
-        "  border-radius: 10px;"
+        "  border-radius: 8px;"
         "}"
         "QLabel#banner {"
         "  color: #2aa198;"
         "  font-family: Consolas, 'Cascadia Mono', monospace;"
-        "  font-size: 15px;"
+        "  font-size: 13px;"
         "  font-weight: bold;"
-        "  letter-spacing: 1px;"
         "}"
-        "QLabel#lore {"
+        "QLabel#terminal {"
         "  color: #93a1a1;"
         "  font-family: Consolas, 'Cascadia Mono', monospace;"
         "  font-size: 13px;"
@@ -36,17 +35,18 @@ EasterEggWidget::EasterEggWidget(QWidget *parent)
         "}"
         "QPushButton {"
         "  background-color: #002b36;"
-        "  color: #eee8d5;"
+        "  color: #2aa198;"
         "  border: 1px solid #268bd2;"
-        "  border-radius: 6px;"
-        "  padding: 8px 16px;"
+        "  border-radius: 4px;"
+        "  padding: 6px 12px;"
         "  font-family: Consolas, 'Cascadia Mono', monospace;"
         "  font-size: 12px;"
+        "  text-align: left;"
         "}"
         "QPushButton:hover {"
         "  background-color: #0c4655;"
         "  border-color: #2aa198;"
-        "  color: #ffffff;"
+        "  color: #eee8d5;"
         "}"
         "QLabel#footerLink {"
         "  color: #586e75;"
@@ -61,45 +61,38 @@ EasterEggWidget::EasterEggWidget(QWidget *parent)
 
     auto *card = new QFrame(this);
     card->setObjectName(QStringLiteral("terminalCard"));
-    card->setMaximumWidth(640);
+    card->setMaximumWidth(680);
 
     auto *cardLayout = new QVBoxLayout(card);
-    cardLayout->setContentsMargins(28, 26, 28, 22);
-    cardLayout->setSpacing(14);
+    cardLayout->setContentsMargins(24, 20, 24, 18);
+    cardLayout->setSpacing(10);
 
     auto *banner = new QLabel(QStringLiteral("[ LEGION_FACTORY // SIGNAL_OFFLINE ]"), card);
     banner->setObjectName(QStringLiteral("banner"));
-    banner->setAlignment(Qt::AlignCenter);
 
-    auto *lore = new QLabel(
-        tr("All viewports detached. The agents are still on watch\n"
-           "and your Markdown is safe in memory.\n\n"
-           "> status: standing by for human input_"),
-        card);
-    lore->setObjectName(QStringLiteral("lore"));
-    lore->setAlignment(Qt::AlignCenter);
-    lore->setWordWrap(true);
+    m_terminal = new QLabel(card);
+    m_terminal->setObjectName(QStringLiteral("terminal"));
+    m_terminal->setTextFormat(Qt::PlainText);
+    m_terminal->setWordWrap(true);
 
     m_shortcutsHint = new QLabel(card);
     m_shortcutsHint->setObjectName(QStringLiteral("hint"));
-    m_shortcutsHint->setAlignment(Qt::AlignCenter);
     m_shortcutsHint->setWordWrap(true);
 
-    auto *btnRow = new QHBoxLayout;
-    btnRow->setSpacing(10);
-    btnRow->setAlignment(Qt::AlignCenter);
+    auto *btnCol = new QVBoxLayout;
+    btnCol->setSpacing(6);
 
-    auto *btnEditor = new QPushButton(tr("Restore Editor"), card);
-    auto *btnPreview = new QPushButton(tr("Restore Preview"), card);
-    auto *btnBoth = new QPushButton(tr("Restore Both"), card);
+    auto *btnEditor = new QPushButton(QStringLiteral("> restore --editor"), card);
+    auto *btnPreview = new QPushButton(QStringLiteral("> restore --preview"), card);
+    auto *btnBoth = new QPushButton(QStringLiteral("> restore --all"), card);
 
     connect(btnEditor, &QPushButton::clicked, this, &EasterEggWidget::restoreEditorRequested);
     connect(btnPreview, &QPushButton::clicked, this, &EasterEggWidget::restorePreviewRequested);
     connect(btnBoth, &QPushButton::clicked, this, &EasterEggWidget::restoreBothRequested);
 
-    btnRow->addWidget(btnEditor);
-    btnRow->addWidget(btnPreview);
-    btnRow->addWidget(btnBoth);
+    btnCol->addWidget(btnEditor);
+    btnCol->addWidget(btnPreview);
+    btnCol->addWidget(btnBoth);
 
     auto *footer = new QLabel(
         QStringLiteral("LgnReader by Legion Factory  |  "
@@ -107,19 +100,18 @@ EasterEggWidget::EasterEggWidget(QWidget *parent)
                        "href=\"https://legion-factory.dev\">legion-factory.dev</a>"),
         card);
     footer->setObjectName(QStringLiteral("footerLink"));
-    footer->setAlignment(Qt::AlignCenter);
     footer->setOpenExternalLinks(true);
 
     cardLayout->addWidget(banner);
-    cardLayout->addWidget(lore);
+    cardLayout->addWidget(m_terminal);
     cardLayout->addWidget(m_shortcutsHint);
-    cardLayout->addLayout(btnRow);
-    cardLayout->addSpacing(6);
+    cardLayout->addLayout(btnCol);
+    cardLayout->addSpacing(4);
     cardLayout->addWidget(footer);
 
     outer->addWidget(card);
 
-    updateShortcuts(QStringLiteral("Alt+E"), QStringLiteral("Alt+P"), QStringLiteral("F1"));
+    updateShortcuts(QStringLiteral("Ctrl+Shift+E"), QStringLiteral("Ctrl+Shift+P"), QStringLiteral("F1"));
 }
 
 void EasterEggWidget::updateShortcuts(const QString &toggleEditorKey,
@@ -130,7 +122,15 @@ void EasterEggWidget::updateShortcuts(const QString &toggleEditorKey,
     QString pv = togglePreviewKey.isEmpty() ? tr("(unbound)") : togglePreviewKey;
     QString sh = showShortcutsKey.isEmpty() ? tr("(unbound)") : showShortcutsKey;
 
+    m_terminal->setText(
+        QStringLiteral("legion@lgn-reader:~$ status\n"
+                       "viewports: detached\n"
+                       "agents: on watch\n"
+                       "markdown: safe in memory\n"
+                       "\n"
+                       "legion@lgn-reader:~$ _"));
+
     m_shortcutsHint->setText(
-        tr("Toggle Editor: %1   |   Toggle Preview: %2   |   Shortcuts: %3")
+        tr("restore editor: %1    restore preview: %2    shortcuts: %3")
             .arg(ed, pv, sh));
 }

@@ -23,4 +23,5 @@ signals:
 
 private:
     QLabel *m_shortcutsHint = nullptr;
+    QLabel *m_terminal = nullptr;
 };

@@ -34,6 +34,9 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QUrl>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QToolBar>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -63,7 +66,26 @@ MainWindow::MainWindow(QWidget *parent)
 
     m_centralStack->addWidget(m_splitter);
     m_centralStack->addWidget(m_easterEgg);
-    setCentralWidget(m_centralStack);
+
+    auto *central = new QWidget(this);
+    auto *centralLayout = new QVBoxLayout(central);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
+    centralLayout->addWidget(m_centralStack, 1);
+
+    m_minimalHint = new QLabel(central);
+    m_minimalHint->setObjectName(QStringLiteral("minimalHint"));
+    m_minimalHint->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_minimalHint->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    m_minimalHint->setCursor(Qt::PointingHandCursor);
+    m_minimalHint->setStyleSheet(QStringLiteral(
+        "QLabel#minimalHint { color: #839496; background: transparent; padding: 2px 10px; font-size: 11px; }"));
+    m_minimalHint->hide();
+    connect(m_minimalHint, &QLabel::linkActivated, this, [this](const QString &) {
+        setMinimalUi(false);
+    });
+    centralLayout->addWidget(m_minimalHint);
+    setCentralWidget(central);
 
     connect(m_easterEgg, &EasterEggWidget::restoreEditorRequested, this, [this]() {
         m_editorVisible = true;
@@ -109,9 +131,10 @@ MainWindow::MainWindow(QWidget *parent)
             "Lightweight, AI-native Markdown reader & editor by "
             "[Legion Factory](https://legion-factory.dev).\n\n"
             "## Quick Shortcuts\n\n"
-            "- **Alt+E** — Toggle Editor pane\n"
-            "- **Alt+P** — Toggle Preview pane\n"
+            "- **Ctrl+Shift+E** — Toggle Editor pane\n"
+            "- **Ctrl+Shift+P** — Toggle Preview pane\n"
             "- **Ctrl+Shift+C** — Copy selected context for AI\n"
+            "- **Ctrl+Shift+M** — Toggle Minimal UI\n"
             "- **F1** — Open Keyboard Shortcuts cheat sheet\n\n"
             "## Features\n\n"
             "- **Bold**, *italic*, ~~strikethrough~~\n"
@@ -158,7 +181,9 @@ MainWindow::MainWindow(QWidget *parent)
         m_editor->applyPreferences();
         m_document->renderNow();
         applyShortcuts();
-        if (m_prefs->editorShowWordCount())
+        if (m_minimalUi)
+            statusBar()->hide();
+        else if (m_prefs->editorShowWordCount())
             statusBar()->show();
         else
             statusBar()->hide();
@@ -602,6 +627,54 @@ void MainWindow::createActions()
 
     m_actShowShortcuts = new QAction(tr("Keyboard &Shortcuts..."), this);
     connect(m_actShowShortcuts, &QAction::triggered, this, &MainWindow::onShowShortcuts);
+
+    m_actToggleMinimalUi = new QAction(tr("Toggle &Minimal UI"), this);
+    m_actToggleMinimalUi->setCheckable(true);
+    connect(m_actToggleMinimalUi, &QAction::triggered, this, &MainWindow::onToggleMinimalUi);
+
+    m_actNew = new QAction(tr("&New"), this);
+    m_actNew->setShortcut(QKeySequence::New);
+    connect(m_actNew, &QAction::triggered, this, &MainWindow::onNew);
+
+    m_actOpen = new QAction(tr("&Open..."), this);
+    m_actOpen->setShortcut(QKeySequence::Open);
+    connect(m_actOpen, &QAction::triggered, this, &MainWindow::onOpen);
+
+    m_actSave = new QAction(tr("&Save"), this);
+    m_actSave->setShortcut(QKeySequence::Save);
+    connect(m_actSave, &QAction::triggered, this, &MainWindow::onSave);
+
+    m_actSaveAs = new QAction(tr("Save &As..."), this);
+    m_actSaveAs->setShortcut(QKeySequence::SaveAs);
+    connect(m_actSaveAs, &QAction::triggered, this, &MainWindow::onSaveAs);
+
+    m_actFind = new QAction(tr("&Find and Replace..."), this);
+    m_actFind->setShortcut(QKeySequence::Find);
+    connect(m_actFind, &QAction::triggered, this, &MainWindow::onFindReplace);
+
+    m_actQuit = new QAction(tr("E&xit"), this);
+    m_actQuit->setShortcut(QKeySequence::Quit);
+    connect(m_actQuit, &QAction::triggered, qApp, &QApplication::quit);
+
+    m_actPrefs = new QAction(tr("&Preferences..."), this);
+    m_actPrefs->setShortcut(QKeySequence::Preferences);
+    connect(m_actPrefs, &QAction::triggered, this, &MainWindow::onPreferencesDialog);
+
+    // Window-level shortcuts keep working when the menu bar is hidden in Minimal UI.
+    for (QAction *act : {m_actToggleEditor, m_actTogglePreview, m_actCopyForAi,
+                         m_actShowShortcuts, m_actToggleMinimalUi,
+                         m_actNew, m_actOpen, m_actSave, m_actSaveAs,
+                         m_actFind, m_actQuit, m_actPrefs}) {
+        registerWindowShortcut(act);
+    }
+}
+
+void MainWindow::registerWindowShortcut(QAction *action)
+{
+    if (!action)
+        return;
+    action->setShortcutContext(Qt::WindowShortcut);
+    addAction(action);
 }
 
 void MainWindow::applyShortcuts()
@@ -610,6 +683,7 @@ void MainWindow::applyShortcuts()
     QString pvKey = m_prefs->shortcutTogglePreview();
     QString aiKey = m_prefs->shortcutCopyForAi();
     QString shKey = m_prefs->shortcutShowShortcuts();
+    QString minKey = m_prefs->shortcutToggleMinimalUi();
 
     if (m_actToggleEditor) {
         m_actToggleEditor->setShortcut(QKeySequence(edKey));
@@ -627,6 +701,10 @@ void MainWindow::applyShortcuts()
         m_actShowShortcuts->setShortcut(QKeySequence(shKey));
         m_actShowShortcuts->setToolTip(tr("Keyboard Shortcuts (%1)").arg(shKey));
     }
+    if (m_actToggleMinimalUi) {
+        m_actToggleMinimalUi->setShortcut(QKeySequence(minKey));
+        m_actToggleMinimalUi->setToolTip(tr("Toggle Minimal UI (%1)").arg(minKey));
+    }
     if (m_layoutToggleEditorAct) {
         m_layoutToggleEditorAct->setText(tr("Toggle Editor (%1)").arg(edKey));
     }
@@ -636,22 +714,26 @@ void MainWindow::applyShortcuts()
     if (m_easterEgg) {
         m_easterEgg->updateShortcuts(edKey, pvKey, shKey);
     }
+    if (m_minimalHint) {
+        m_minimalHint->setText(
+            tr("Minimal mode · %1 to show menus · %2 shortcuts").arg(minKey, shKey));
+    }
 }
 
 void MainWindow::createMenus()
 {
     // File menu
     QMenu *fileMenu = menuBar()->addMenu(tr("&File"));
-    fileMenu->addAction(tr("&New"), this, &MainWindow::onNew, QKeySequence::New);
-    fileMenu->addAction(tr("&Open..."), this, &MainWindow::onOpen, QKeySequence::Open);
+    fileMenu->addAction(m_actNew);
+    fileMenu->addAction(m_actOpen);
     fileMenu->addSeparator();
-    fileMenu->addAction(tr("&Save"), this, &MainWindow::onSave, QKeySequence::Save);
-    fileMenu->addAction(tr("Save &As..."), this, &MainWindow::onSaveAs, QKeySequence::SaveAs);
+    fileMenu->addAction(m_actSave);
+    fileMenu->addAction(m_actSaveAs);
     fileMenu->addSeparator();
     fileMenu->addAction(tr("Export &HTML..."), this, &MainWindow::onExportHtml);
     fileMenu->addAction(tr("Export &PDF..."), this, &MainWindow::onExportPdf);
     fileMenu->addSeparator();
-    fileMenu->addAction(tr("E&xit"), qApp, &QApplication::quit, QKeySequence::Quit);
+    fileMenu->addAction(m_actQuit);
 
     // Edit menu
     QMenu *editMenu = menuBar()->addMenu(tr("&Edit"));
@@ -664,7 +746,7 @@ void MainWindow::createMenus()
     editMenu->addAction(tr("&Paste"), m_editor, &QPlainTextEdit::paste, QKeySequence::Paste);
     editMenu->addAction(tr("Select &All"), m_editor, &QPlainTextEdit::selectAll, QKeySequence::SelectAll);
     editMenu->addSeparator();
-    editMenu->addAction(tr("&Find and Replace..."), this, &MainWindow::onFindReplace, QKeySequence::Find);
+    editMenu->addAction(m_actFind);
 
     // Format menu
     QMenu *formatMenu = menuBar()->addMenu(tr("F&ormat"));
@@ -703,10 +785,10 @@ void MainWindow::createMenus()
     QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
     viewMenu->addAction(m_actToggleEditor);
     viewMenu->addAction(m_actTogglePreview);
+    viewMenu->addAction(m_actToggleMinimalUi);
     viewMenu->addSeparator();
     viewMenu->addAction(m_actShowShortcuts);
-    viewMenu->addAction(tr("&Preferences..."), this, &MainWindow::onPreferencesDialog,
-                        QKeySequence::Preferences);
+    viewMenu->addAction(m_actPrefs);
 
     // Help menu
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
@@ -731,6 +813,8 @@ void MainWindow::createMenus()
 void MainWindow::createToolBar()
 {
     QToolBar *toolbar = addToolBar(tr("Formatting"));
+    m_toolbar = toolbar;
+    toolbar->setObjectName(QStringLiteral("Formatting"));
     toolbar->setMovable(false);
     toolbar->setIconSize(QSize(24, 24));
     toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
@@ -891,6 +975,56 @@ void MainWindow::onTogglePreview()
     updatePaneVisibility();
 }
 
+void MainWindow::onToggleMinimalUi()
+{
+    setMinimalUi(!m_minimalUi);
+}
+
+void MainWindow::setMinimalUi(bool minimal)
+{
+    m_minimalUi = minimal;
+    m_minimalOverridden = false;
+    applyMinimalUi();
+}
+
+void MainWindow::applyLaunchMinimal(bool minimal)
+{
+    if (!minimal)
+        return;
+    m_minimalUi = true;
+    m_minimalOverridden = true;
+    applyMinimalUi();
+}
+
+void MainWindow::applyMinimalUi()
+{
+    if (m_actToggleMinimalUi)
+        m_actToggleMinimalUi->setChecked(m_minimalUi);
+
+    menuBar()->setVisible(!m_minimalUi);
+    if (m_toolbar)
+        m_toolbar->setVisible(!m_minimalUi);
+
+    if (m_minimalUi) {
+        statusBar()->hide();
+        if (m_minimalHint) {
+            QString minKey = m_prefs->shortcutToggleMinimalUi();
+            QString shKey = m_prefs->shortcutShowShortcuts();
+            m_minimalHint->setText(
+                QStringLiteral("<a href=\"restore\" style=\"color:#839496; text-decoration:none;\">%1</a>")
+                    .arg(tr("Minimal mode · %1 to show menus · %2 shortcuts").arg(minKey, shKey)));
+            m_minimalHint->show();
+        }
+    } else {
+        if (m_minimalHint)
+            m_minimalHint->hide();
+        if (m_prefs->editorShowWordCount())
+            statusBar()->show();
+        else
+            statusBar()->hide();
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Preferences dialog
 // ---------------------------------------------------------------------------
@@ -918,6 +1052,10 @@ void MainWindow::restoreWindowState()
     m_editorVisible = m_prefs->windowEditorVisible();
     m_previewVisible = m_prefs->windowPreviewVisible();
     updatePaneVisibility();
+
+    if (!m_minimalOverridden)
+        m_minimalUi = m_prefs->windowMinimalUi();
+    applyMinimalUi();
 }
 
 void MainWindow::saveWindowState()
@@ -929,6 +1067,8 @@ void MainWindow::saveWindowState()
         m_prefs->setWindowEditorVisible(m_editorVisible);
         m_prefs->setWindowPreviewVisible(m_previewVisible);
     }
+    if (!m_minimalOverridden)
+        m_prefs->setWindowMinimalUi(m_minimalUi);
     m_prefs->sync();
 }
 

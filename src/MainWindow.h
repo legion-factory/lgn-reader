@@ -16,6 +16,7 @@ class QAction;
 class QLabel;
 class QSplitter;
 class QStackedWidget;
+class QToolBar;
 
 /// Main application window with split-pane editor, preview, and cyberpunk easter egg.
 class MainWindow : public QMainWindow
@@ -29,6 +30,8 @@ public:
     void openFile(const QString &path);
     void applyLaunchMode(LaunchMode mode);
     void goToLine(int line);
+    void setMinimalUi(bool minimal);
+    void applyLaunchMinimal(bool minimal);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -42,6 +45,8 @@ private:
     void createToolBar();
     void createStatusBar();
     void applyShortcuts();
+    void applyMinimalUi();
+    void registerWindowShortcut(QAction *action);
     void updatePaneVisibility();
     void restoreWindowState();
     void saveWindowState();
@@ -62,6 +67,7 @@ private:
     void onPreferencesDialog();
     void onToggleEditor();
     void onTogglePreview();
+    void onToggleMinimalUi();
     void onEditorScrollChanged();
     void onPreviewScrollChanged(qreal fraction);
     void onCheckboxToggled(int index);
@@ -81,6 +87,8 @@ private:
     EasterEggWidget *m_easterEgg;
     QStackedWidget *m_centralStack;
     QLabel *m_wordCountLabel;
+    QLabel *m_minimalHint = nullptr;
+    QToolBar *m_toolbar = nullptr;
     FindReplaceDialog *m_findReplace = nullptr;
 
     // Actions with customizable shortcuts
@@ -88,6 +96,14 @@ private:
     QAction *m_actTogglePreview = nullptr;
     QAction *m_actCopyForAi = nullptr;
     QAction *m_actShowShortcuts = nullptr;
+    QAction *m_actToggleMinimalUi = nullptr;
+    QAction *m_actNew = nullptr;
+    QAction *m_actOpen = nullptr;
+    QAction *m_actSave = nullptr;
+    QAction *m_actSaveAs = nullptr;
+    QAction *m_actFind = nullptr;
+    QAction *m_actQuit = nullptr;
+    QAction *m_actPrefs = nullptr;
     QAction *m_layoutToggleEditorAct = nullptr;
     QAction *m_layoutTogglePreviewAct = nullptr;
 
@@ -95,6 +111,8 @@ private:
     bool m_editorVisible = true;
     bool m_previewVisible = true;
     bool m_modeOverridden = false;
+    bool m_minimalUi = false;
+    bool m_minimalOverridden = false;
     bool m_syncingScroll = false;
     qreal m_lastPreviewScroll = 0.0;
     QTimer *m_scrollSyncTimer = nullptr;

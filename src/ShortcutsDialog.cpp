@@ -29,6 +29,7 @@ ShortcutsDialog::ShortcutsDialog(Preferences *prefs, QWidget *parent)
         {tr("Toggle Preview Pane"),         prefs->shortcutTogglePreview()},
         {tr("Copy Context for AI"),         prefs->shortcutCopyForAi()},
         {tr("Show Keyboard Shortcuts"),     prefs->shortcutShowShortcuts()},
+        {tr("Toggle Minimal UI"),           prefs->shortcutToggleMinimalUi()},
         {tr("New Document"),                QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText)},
         {tr("Open File"),                   QKeySequence(QKeySequence::Open).toString(QKeySequence::NativeText)},
         {tr("Save File"),                   QKeySequence(QKeySequence::Save).toString(QKeySequence::NativeText)},

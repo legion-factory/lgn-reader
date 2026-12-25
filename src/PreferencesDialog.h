@@ -79,4 +79,5 @@ private:
     QKeySequenceEdit *m_keyTogglePreview;
     QKeySequenceEdit *m_keyCopyForAi;
     QKeySequenceEdit *m_keyShowShortcuts;
+    QKeySequenceEdit *m_keyToggleMinimalUi;
 };

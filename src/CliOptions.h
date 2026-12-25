@@ -20,6 +20,7 @@ struct CliOptions {
     int line = 0;
     LaunchMode mode = LaunchMode::Saved;
     bool checkConfig = false;
+    bool minimal = false;
     bool showHelp = false;
     bool showVersion = false;
     QString helpText;

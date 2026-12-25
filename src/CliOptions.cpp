@@ -85,6 +85,10 @@ CliOptions parseArgs(const QStringList &arguments)
     parser.addOption(modeOpt);
     parser.addOption(lineOpt);
     parser.addOption(checkConfigOpt);
+    QCommandLineOption minimalOpt(
+        QStringLiteral("minimal"),
+        QStringLiteral("Hide menus, toolbar, and status bar for this launch."));
+    parser.addOption(minimalOpt);
     parser.addPositionalArgument(
         QStringLiteral("file"),
         QStringLiteral("Markdown file to open (supports file.md:LINE)."),
@@ -107,6 +111,7 @@ CliOptions parseArgs(const QStringList &arguments)
     }
 
     opts.checkConfig = parser.isSet(checkConfigOpt);
+    opts.minimal = parser.isSet(minimalOpt);
 
     if (parser.isSet(modeOpt)) {
         QString modeStr = parser.value(modeOpt).trimmed().toLower();
@@ -209,6 +214,7 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
         {QStringLiteral("Shortcuts/togglePreview"), prefs.shortcutTogglePreview()},
         {QStringLiteral("Shortcuts/copyForAi"),     prefs.shortcutCopyForAi()},
         {QStringLiteral("Shortcuts/showShortcuts"), prefs.shortcutShowShortcuts()},
+        {QStringLiteral("Shortcuts/toggleMinimalUi"), prefs.shortcutToggleMinimalUi()},
     };
     QMap<QString, QString> seen;
     for (const auto &item : shortcuts) {

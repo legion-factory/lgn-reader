@@ -358,6 +358,18 @@ void Preferences::setWindowState(const QByteArray &data)
     m_settings.setValue("window/state", data);
 }
 
+bool Preferences::windowMinimalUi() const
+{
+    return m_settings.value("window/minimalUi", false).toBool();
+}
+
+void Preferences::setWindowMinimalUi(bool minimal)
+{
+    markSelfWrite();
+    m_settings.setValue("window/minimalUi", minimal);
+    m_settings.sync();
+}
+
 QByteArray Preferences::windowSplitterState() const
 {
     return m_settings.value("window/splitter").toByteArray();
@@ -370,18 +382,51 @@ void Preferences::setWindowSplitterState(const QByteArray &data)
 }
 
 // -- Shortcuts (Vim-safe defaults) -----------------------------------------
-PREF_STRING("Shortcuts/toggleEditor",  shortcutToggleEditor,  setShortcutToggleEditor,  "Alt+E")
-PREF_STRING("Shortcuts/togglePreview", shortcutTogglePreview, setShortcutTogglePreview, "Alt+P")
+QString Preferences::shortcutToggleEditor() const
+{
+    QString v = m_settings.value("Shortcuts/toggleEditor", QStringLiteral("Ctrl+Shift+E")).toString();
+    // Alt+E is the Windows &Edit menu mnemonic, so the old default never reached the pane toggle.
+    if (v.compare(QStringLiteral("Alt+E"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Ctrl+Shift+E");
+    return v;
+}
+
+void Preferences::setShortcutToggleEditor(const QString &v)
+{
+    markSelfWrite();
+    m_settings.setValue("Shortcuts/toggleEditor", v);
+    m_settings.sync();
+    emit changed();
+}
+
+QString Preferences::shortcutTogglePreview() const
+{
+    QString v = m_settings.value("Shortcuts/togglePreview", QStringLiteral("Ctrl+Shift+P")).toString();
+    if (v.compare(QStringLiteral("Alt+P"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Ctrl+Shift+P");
+    return v;
+}
+
+void Preferences::setShortcutTogglePreview(const QString &v)
+{
+    markSelfWrite();
+    m_settings.setValue("Shortcuts/togglePreview", v);
+    m_settings.sync();
+    emit changed();
+}
+
 PREF_STRING("Shortcuts/copyForAi",     shortcutCopyForAi,     setShortcutCopyForAi,     "Ctrl+Shift+C")
 PREF_STRING("Shortcuts/showShortcuts", shortcutShowShortcuts, setShortcutShowShortcuts, "F1")
+PREF_STRING("Shortcuts/toggleMinimalUi", shortcutToggleMinimalUi, setShortcutToggleMinimalUi, "Ctrl+Shift+M")
 
 void Preferences::resetShortcutsToDefaults()
 {
     markSelfWrite();
-    m_settings.setValue("Shortcuts/toggleEditor",  QStringLiteral("Alt+E"));
-    m_settings.setValue("Shortcuts/togglePreview", QStringLiteral("Alt+P"));
+    m_settings.setValue("Shortcuts/toggleEditor",  QStringLiteral("Ctrl+Shift+E"));
+    m_settings.setValue("Shortcuts/togglePreview", QStringLiteral("Ctrl+Shift+P"));
     m_settings.setValue("Shortcuts/copyForAi",     QStringLiteral("Ctrl+Shift+C"));
     m_settings.setValue("Shortcuts/showShortcuts", QStringLiteral("F1"));
+    m_settings.setValue("Shortcuts/toggleMinimalUi", QStringLiteral("Ctrl+Shift+M"));
     m_settings.sync();
     emit changed();
 }

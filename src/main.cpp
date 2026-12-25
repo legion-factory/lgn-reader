@@ -83,6 +83,7 @@ int main(int argc, char *argv[])
     MainWindow window;
     window.resize(1200, 800);
     window.applyLaunchMode(opts.mode);
+    window.applyLaunchMinimal(opts.minimal);
     window.show();
 
     if (!opts.filePath.isEmpty()) {

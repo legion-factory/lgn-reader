@@ -33,17 +33,32 @@ void Editor::applyTheme(const EditorTheme &theme)
 {
     m_highlighter->setTheme(theme);
 
+    // Apply the stylesheet BEFORE the palette.
+    // Re-setting a stylesheet re-polishes the widget and restores the
+    // palette from the style, which wiped a palette applied just before it.
+    // That is why a theme change only became visible after restarting.
+    // Putting the theme colors in the stylesheet also keeps them after polish.
+    setStyleSheet(QStringLiteral(
+        "QPlainTextEdit { background-color: %1; color: %2;"
+        " selection-background-color: %3; selection-color: %4; }")
+        .arg(theme.background.name(),
+             theme.foreground.name(),
+             theme.selectionBackground.name(),
+             theme.selectionForeground.name()));
+
     QPalette pal = palette();
     pal.setColor(QPalette::Base, theme.background);
     pal.setColor(QPalette::Text, theme.foreground);
     pal.setColor(QPalette::Highlight, theme.selectionBackground);
     pal.setColor(QPalette::HighlightedText, theme.selectionForeground);
     setPalette(pal);
-
-    // Caret color via stylesheet (QPalette doesn't support caret color)
-    setStyleSheet(QStringLiteral(
-        "QPlainTextEdit { selection-background-color: %1; }")
-        .arg(theme.selectionBackground.name()));
+    if (viewport()) {
+        QPalette vp = viewport()->palette();
+        vp.setColor(QPalette::Base, theme.background);
+        vp.setColor(QPalette::Text, theme.foreground);
+        viewport()->setPalette(vp);
+        viewport()->setAutoFillBackground(true);
+    }
 }
 
 void Editor::applyPreferences()

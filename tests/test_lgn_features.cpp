@@ -8,6 +8,7 @@
 #include "AiContext.h"
 #include "CliOptions.h"
 #include "Preferences.h"
+#include "MarkdownRenderer.h"
 
 // ---------------------------------------------------------------------------
 // CLI file[:line] parsing (including Windows drive letters)
@@ -75,8 +76,8 @@ TEST(LgnPreferencesTest, VimSafeShortcutDefaultsAndPersistence) {
 
     {
         Preferences p(dir.path());
-        EXPECT_EQ(p.shortcutToggleEditor(), "Alt+E");
-        EXPECT_EQ(p.shortcutTogglePreview(), "Alt+P");
+        EXPECT_EQ(p.shortcutToggleEditor(), "Ctrl+Shift+E");
+        EXPECT_EQ(p.shortcutTogglePreview(), "Ctrl+Shift+P");
         EXPECT_EQ(p.shortcutCopyForAi(), "Ctrl+Shift+C");
         EXPECT_EQ(p.shortcutShowShortcuts(), "F1");
         EXPECT_TRUE(p.editorAutoReload());
@@ -100,7 +101,7 @@ TEST(LgnPreferencesTest, VimSafeShortcutDefaultsAndPersistence) {
     EXPECT_FALSE(p2.editorAutoReload());
 
     p2.resetShortcutsToDefaults();
-    EXPECT_EQ(p2.shortcutToggleEditor(), "Alt+E");
+    EXPECT_EQ(p2.shortcutToggleEditor(), "Ctrl+Shift+E");
 }
 
 TEST(LgnPreferencesTest, CustomThemeDiscoveryAndCheckConfig) {
@@ -164,6 +165,54 @@ TEST(AiContextTest, LocateTextLinesUniqueVsAmbiguous) {
     auto a = AiContext::locateTextLines(md, "Repeated");
     EXPECT_EQ(a.first, 0);
     EXPECT_EQ(a.second, 0);
+}
+
+TEST(CliTest, ParseArgsMinimal) {
+    CliOptions opts = Cli::parseArgs({"LgnReader.exe", "--minimal", "--mode", "preview", "report.md"});
+    EXPECT_TRUE(opts.errorMessage.isEmpty());
+    EXPECT_TRUE(opts.minimal);
+    EXPECT_EQ(opts.mode, LaunchMode::PreviewOnly);
+    EXPECT_EQ(opts.filePath, "report.md");
+
+    CliOptions plain = Cli::parseArgs({"LgnReader.exe", "report.md"});
+    EXPECT_FALSE(plain.minimal);
+}
+
+TEST(LgnPreferencesTest, MinimalUiAndShortcutPersistence) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    {
+        Preferences p(dir.path());
+        EXPECT_FALSE(p.windowMinimalUi());
+        EXPECT_EQ(p.shortcutToggleMinimalUi(), "Ctrl+Shift+M");
+        p.setWindowMinimalUi(true);
+        p.setShortcutToggleMinimalUi("Ctrl+Shift+Z");
+        p.sync();
+    }
+    Preferences p2(dir.path());
+    EXPECT_TRUE(p2.windowMinimalUi());
+    EXPECT_EQ(p2.shortcutToggleMinimalUi(), "Ctrl+Shift+Z");
+}
+
+TEST(LgnPreferencesTest, OldAltDefaultsMigrateToCtrlShift) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    Preferences p(dir.path());
+    p.setShortcutToggleEditor("Alt+E");
+    p.setShortcutTogglePreview("Alt+P");
+    EXPECT_EQ(p.shortcutToggleEditor(), "Ctrl+Shift+E");
+    EXPECT_EQ(p.shortcutTogglePreview(), "Ctrl+Shift+P");
+}
+
+TEST(RendererTest, SolarizedDarkCssIsInjected) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    Preferences prefs(dir.path());
+    prefs.setHtmlStyleName("Solarized (Dark)");
+    MarkdownRenderer renderer(&prefs);
+    QString html = renderer.renderFullPage("# Hello\n\nSolarized preview", "t");
+    EXPECT_TRUE(html.contains("<style>"));
+    EXPECT_TRUE(html.contains("002b36")) << html.left(500).toStdString();
 }
 
 int main(int argc, char **argv) {

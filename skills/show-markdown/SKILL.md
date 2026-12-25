@@ -33,3 +33,8 @@ Start-Process LgnReader.exe -ArgumentList @("C:\path\to\notes.md", "--line", "15
 - **Silent Auto-Reload:** If the user already has the file open in LgnReader with no unsaved edits, simply write your updates to disk — LgnReader will silently reload the file and preserve the user's scroll position.
 - **Receiving feedback:** Remind the user they can highlight any passage (in either the editor or preview) and press `Ctrl+Shift+C` (**Copy Context for AI**) to paste the exact file path, line numbers, and Markdown quote back into chat.
 - **Customizing on request:** If the user asks to tweak colors, font size, or shortcuts, edit `settings.ini` or drop custom files into `themes/editor/` and `themes/preview/`, then validate with `LgnReader.exe --check-config`.
+
+### Open a clean reading window (no menus)
+```powershell
+Start-Process LgnReader.exe -ArgumentList @("C:\path\to\report.md", "--mode", "preview", "--minimal")
+```

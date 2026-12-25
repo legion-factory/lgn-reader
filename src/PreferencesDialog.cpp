@@ -239,18 +239,21 @@ QWidget *PreferencesDialog::createShortcutsTab()
     m_keyTogglePreview = new QKeySequenceEdit;
     m_keyCopyForAi = new QKeySequenceEdit;
     m_keyShowShortcuts = new QKeySequenceEdit;
+    m_keyToggleMinimalUi = new QKeySequenceEdit;
 
     form->addRow(tr("Toggle Editor pane:"), m_keyToggleEditor);
     form->addRow(tr("Toggle Preview pane:"), m_keyTogglePreview);
     form->addRow(tr("Copy Context for AI:"), m_keyCopyForAi);
     form->addRow(tr("Keyboard Shortcuts sheet:"), m_keyShowShortcuts);
+    form->addRow(tr("Toggle Minimal UI:"), m_keyToggleMinimalUi);
 
     auto *resetBtn = new QPushButton(tr("Reset to Defaults"));
     connect(resetBtn, &QPushButton::clicked, this, [this]() {
-        m_keyToggleEditor->setKeySequence(QKeySequence(QStringLiteral("Alt+E")));
-        m_keyTogglePreview->setKeySequence(QKeySequence(QStringLiteral("Alt+P")));
+        m_keyToggleEditor->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+E")));
+        m_keyTogglePreview->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+P")));
         m_keyCopyForAi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+C")));
         m_keyShowShortcuts->setKeySequence(QKeySequence(QStringLiteral("F1")));
+        m_keyToggleMinimalUi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+M")));
     });
     form->addRow(QString(), resetBtn);
 
@@ -322,6 +325,7 @@ void PreferencesDialog::loadSettings()
     m_keyTogglePreview->setKeySequence(QKeySequence(m_prefs->shortcutTogglePreview()));
     m_keyCopyForAi->setKeySequence(QKeySequence(m_prefs->shortcutCopyForAi()));
     m_keyShowShortcuts->setKeySequence(QKeySequence(m_prefs->shortcutShowShortcuts()));
+    m_keyToggleMinimalUi->setKeySequence(QKeySequence(m_prefs->shortcutToggleMinimalUi()));
 }
 
 void PreferencesDialog::applySettings()
@@ -380,4 +384,6 @@ void PreferencesDialog::applySettings()
         m_keyCopyForAi->keySequence().toString(QKeySequence::PortableText));
     m_prefs->setShortcutShowShortcuts(
         m_keyShowShortcuts->keySequence().toString(QKeySequence::PortableText));
+    m_prefs->setShortcutToggleMinimalUi(
+        m_keyToggleMinimalUi->keySequence().toString(QKeySequence::PortableText));
 }

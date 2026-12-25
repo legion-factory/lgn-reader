@@ -117,8 +117,27 @@ QString MarkdownRenderer::buildStyleTags() const
         stylePath = QStringLiteral(":/styles/%1.css").arg(m_prefs->htmlStyleName());
     QFile styleFile(stylePath);
     if (styleFile.open(QIODevice::ReadOnly)) {
-        tags += QStringLiteral("<style>\n%1\n</style>\n")
-                    .arg(QString::fromUtf8(styleFile.readAll()));
+        const QString css = QString::fromUtf8(styleFile.readAll());
+        tags += QStringLiteral("<style>\n%1\n</style>\n").arg(css);
+
+        // Re-assert the theme background after the theme stylesheet.
+        // Some preview engines paint the page before late rules settle, and a
+        // missing body background leaves the pane white.
+        static QRegularExpression bgRe(
+            QStringLiteral("html\\s+body\\s*\\{[^}]*background-color:\\s*([^;]+);"),
+            QRegularExpression::CaseInsensitiveOption);
+        QRegularExpressionMatch m = bgRe.match(css);
+        if (!m.hasMatch()) {
+            static QRegularExpression bgRe2(
+                QStringLiteral("(?:^|\\n)body\\s*\\{[^}]*background-color:\\s*([^;]+);"),
+                QRegularExpression::CaseInsensitiveOption);
+            m = bgRe2.match(css);
+        }
+        if (m.hasMatch()) {
+            const QString bg = m.captured(1).trimmed();
+            tags += QStringLiteral(
+                "<style>html, body { background-color: %1 !important; }</style>\n").arg(bg);
+        }
     }
 
     // Prism syntax highlighting theme

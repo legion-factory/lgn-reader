@@ -164,6 +164,9 @@ public:
     QByteArray windowSplitterState() const;
     void setWindowSplitterState(const QByteArray &data);
 
+    bool windowMinimalUi() const;
+    void setWindowMinimalUi(bool minimal);
+
     // -- Shortcuts (Vim-safe defaults) --
     QString shortcutToggleEditor() const;
     void setShortcutToggleEditor(const QString &seq);
@@ -176,6 +179,9 @@ public:
 
     QString shortcutShowShortcuts() const;
     void setShortcutShowShortcuts(const QString &seq);
+
+    QString shortcutToggleMinimalUi() const;
+    void setShortcutToggleMinimalUi(const QString &seq);
 
     void resetShortcutsToDefaults();
 

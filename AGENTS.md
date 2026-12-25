@@ -34,6 +34,7 @@ LgnReader supports agent-friendly CLI flags:
 ```powershell
 # Open a Markdown file directly in preview-only mode
 LgnReader.exe "C:\Users\alice\docs\report.md" --mode preview
+LgnReader.exe "C:\Users\alice\docs\report.md" --mode preview --minimal
 
 # Open in split or editor-only mode and jump straight to line 42
 LgnReader.exe "C:\Users\alice\docs\spec.md:42" --mode split
@@ -82,8 +83,9 @@ editorVisible=true
 previewVisible=true
 
 [Shortcuts]
-toggleEditor=Alt+E
-togglePreview=Alt+P
+toggleEditor=Ctrl+Shift+E
+togglePreview=Ctrl+Shift+P
+toggleMinimalUi=Ctrl+Shift+M
 copyForAi=Ctrl+Shift+C
 showShortcuts=F1
 ```
@@ -147,3 +149,7 @@ Then set `editor/styleName=MidnightTeal` and `html/styleName=MidnightTeal` in `s
 A ready-to-install skill template for showing Markdown reports and specs to your human is included at:
 
 `skills/show-markdown/SKILL.md`
+
+## Minimal UI
+
+`--minimal` hides the menu bar, toolbar, and status bar for that launch without changing the saved `window/minimalUi` preference. Toggle it later with `Ctrl+Shift+M` (customizable as `Shortcuts/toggleMinimalUi`). A small hint at the bottom restores the menus.
