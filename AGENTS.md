@@ -87,6 +87,7 @@ toggleEditor=Ctrl+Shift+E
 togglePreview=Ctrl+Shift+P
 toggleMinimalUi=Ctrl+Shift+M
 copyForAi=Ctrl+Shift+C
+preferences=Ctrl+,
 showShortcuts=F1
 ```
 
@@ -153,3 +154,6 @@ A ready-to-install skill template for showing Markdown reports and specs to your
 ## Minimal UI
 
 `--minimal` hides the menu bar, toolbar, and status bar for that launch without changing the saved `window/minimalUi` preference. Toggle it later with `Ctrl+Shift+M` (customizable as `Shortcuts/toggleMinimalUi`). A small hint at the bottom restores the menus.
+
+
+Open Preferences with the classic shortcut `Ctrl+,` (View → Preferences). It works in Minimal UI because the action is a window shortcut.

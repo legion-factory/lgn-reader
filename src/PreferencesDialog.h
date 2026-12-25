@@ -5,6 +5,7 @@
 class Preferences;
 
 class QCheckBox;
+class QLabel;
 class QComboBox;
 class QFontComboBox;
 class QKeySequenceEdit;
@@ -34,6 +35,9 @@ private:
     QFontComboBox *m_fontFamily;
     QSpinBox *m_fontSize;
     QComboBox *m_editorTheme;
+    QComboBox *m_editorPreviewTheme = nullptr;
+    QCheckBox *m_pairThemes = nullptr;
+    bool m_syncingThemes = false;
     QSpinBox *m_horizontalInset;
     QSpinBox *m_verticalInset;
     QDoubleSpinBox *m_lineSpacing;

@@ -135,7 +135,8 @@ MainWindow::MainWindow(QWidget *parent)
             "- **Ctrl+Shift+P** — Toggle Preview pane\n"
             "- **Ctrl+Shift+C** — Copy selected context for AI\n"
             "- **Ctrl+Shift+M** — Toggle Minimal UI\n"
-            "- **F1** — Open Keyboard Shortcuts cheat sheet\n\n"
+            "- **F1** — Open Keyboard Shortcuts cheat sheet\n"
+            "- **Ctrl+,** — Preferences\n\n"
             "## Features\n\n"
             "- **Bold**, *italic*, ~~strikethrough~~\n"
             "- Task lists:\n"
@@ -657,7 +658,8 @@ void MainWindow::createActions()
     connect(m_actQuit, &QAction::triggered, qApp, &QApplication::quit);
 
     m_actPrefs = new QAction(tr("&Preferences..."), this);
-    m_actPrefs->setShortcut(QKeySequence::Preferences);
+    m_actPrefs->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
+    m_actPrefs->setShortcutContext(Qt::WindowShortcut);
     connect(m_actPrefs, &QAction::triggered, this, &MainWindow::onPreferencesDialog);
 
     // Window-level shortcuts keep working when the menu bar is hidden in Minimal UI.

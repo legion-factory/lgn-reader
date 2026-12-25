@@ -435,3 +435,32 @@ void Preferences::resetShortcutsToDefaults()
 #undef PREF_BOOL
 #undef PREF_INT
 #undef PREF_REAL
+
+QString Preferences::matchingPreviewTheme(const QString &editorTheme,
+                                          const QStringList &previewThemes)
+{
+    if (editorTheme.isEmpty())
+        return QString();
+    if (previewThemes.contains(editorTheme))
+        return editorTheme;
+    QString base = editorTheme;
+    while (base.endsWith(QLatin1Char('+')))
+        base.chop(1);
+    base = base.trimmed();
+    if (!base.isEmpty() && previewThemes.contains(base))
+        return base;
+    return QString();
+}
+
+QString Preferences::matchingEditorTheme(const QString &previewTheme,
+                                         const QStringList &editorThemes)
+{
+    if (previewTheme.isEmpty())
+        return QString();
+    if (editorThemes.contains(previewTheme))
+        return previewTheme;
+    const QString plus = previewTheme + QLatin1Char('+');
+    if (editorThemes.contains(plus))
+        return plus;
+    return QString();
+}

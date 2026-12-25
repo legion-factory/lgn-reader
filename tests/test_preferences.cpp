@@ -156,6 +156,37 @@ TEST_F(PreferencesTest, ChangedSignalOnIntChange) {
     EXPECT_EQ(spy.count(), 1);
 }
 
+TEST_F(PreferencesTest, EditorThemePairsWithPreviewTheme) {
+    const QStringList preview = {
+        QStringLiteral("GitHub2"),
+        QStringLiteral("Solarized (Dark)"),
+        QStringLiteral("Solarized (Light)")
+    };
+    EXPECT_EQ(Preferences::matchingPreviewTheme(QStringLiteral("Solarized (Dark)"), preview),
+              QStringLiteral("Solarized (Dark)"));
+    EXPECT_EQ(Preferences::matchingPreviewTheme(QStringLiteral("Solarized (Dark)+"), preview),
+              QStringLiteral("Solarized (Dark)"));
+    EXPECT_EQ(Preferences::matchingPreviewTheme(QStringLiteral("Tomorrow+"), preview),
+              QString());
+}
+
+TEST_F(PreferencesTest, PreviewThemePairsBackToEditorTheme) {
+    const QStringList editor = {
+        QStringLiteral("Tomorrow+"),
+        QStringLiteral("Solarized (Dark)+"),
+        QStringLiteral("Solarized (Light)")
+    };
+    EXPECT_EQ(Preferences::matchingEditorTheme(QStringLiteral("Solarized (Dark)"), editor),
+              QStringLiteral("Solarized (Dark)+"));
+    EXPECT_EQ(Preferences::matchingEditorTheme(QStringLiteral("Solarized (Light)"), editor),
+              QStringLiteral("Solarized (Light)"));
+}
+
+TEST_F(PreferencesTest, HtmlStyleNamePersists) {
+    prefs->setHtmlStyleName(QStringLiteral("Solarized (Dark)"));
+    EXPECT_EQ(prefs->htmlStyleName(), QStringLiteral("Solarized (Dark)"));
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     ::testing::InitGoogleTest(&argc, argv);

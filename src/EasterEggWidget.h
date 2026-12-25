@@ -3,8 +3,9 @@
 #include <QWidget>
 
 class QLabel;
+class QPushButton;
 
-/// Cyberpunk terminal screen shown when both editor and preview panes are hidden.
+/// WezTerm-style terminal shown when both editor and preview panes are hidden.
 class EasterEggWidget : public QWidget
 {
     Q_OBJECT
@@ -22,6 +23,9 @@ signals:
     void restoreBothRequested();
 
 private:
-    QLabel *m_shortcutsHint = nullptr;
-    QLabel *m_terminal = nullptr;
+    QPushButton *m_btnEditor = nullptr;
+    QPushButton *m_btnPreview = nullptr;
+    QPushButton *m_btnBoth = nullptr;
+    QPushButton *m_btnOpen = nullptr;
+    QLabel *m_prompt = nullptr;
 };

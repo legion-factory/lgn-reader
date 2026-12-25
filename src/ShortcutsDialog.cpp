@@ -37,7 +37,7 @@ ShortcutsDialog::ShortcutsDialog(Preferences *prefs, QWidget *parent)
         {tr("Bold / Italic"),               QStringLiteral("Ctrl+B / Ctrl+I")},
         {tr("Headings H1–H6"),              QStringLiteral("Ctrl+1 .. Ctrl+6")},
         {tr("Insert Link / Image"),         QStringLiteral("Ctrl+L / Ctrl+Shift+I")},
-        {tr("Preferences"),                 QKeySequence(QKeySequence::Preferences).toString(QKeySequence::NativeText)},
+        {tr("Preferences"),                 QStringLiteral("Ctrl+,")},
     };
 
     auto *table = new QTableWidget(rows.size(), 2, this);

@@ -28,6 +28,16 @@ public:
     static QString resolveEditorThemePath(const QString &themeName, const QString &configDir = QString());
     static QString resolvePreviewThemePath(const QString &themeName, const QString &configDir = QString());
 
+    /// Preview CSS that matches an editor theme.
+    /// Exact name wins; otherwise a trailing '+' is stripped
+    /// (so "Solarized (Dark)+" pairs with "Solarized (Dark)").
+    static QString matchingPreviewTheme(const QString &editorTheme,
+                                        const QStringList &previewThemes);
+    /// Editor theme that matches a preview CSS name.
+    /// Exact name wins; otherwise the '+' variant is used if present.
+    static QString matchingEditorTheme(const QString &previewTheme,
+                                       const QStringList &editorThemes);
+
     QString configDir() const { return m_configDir; }
     QString settingsFilePath() const { return m_settingsFilePath; }
     void startWatchingConfig();

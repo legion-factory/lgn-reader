@@ -11,7 +11,7 @@ Built as a focused fork of [WinDown 3000](https://github.com/andrewhofmann/WinDo
 - **Text-based `settings.ini` (no Registry hacks):** Easy to read, version, or let your AI agent customize. Changes hot-reload automatically.
 - **Silent Auto-Reload:** Watches the open `.md` file with a 350 ms debounce and silently refreshes when an AI agent or external tool updates it on disk (while keeping unsaved human edits safe).
 - **Copy Context for AI (`Ctrl+Shift+C`):** Copies the file path, line numbers, and fenced Markdown selection from either the editor or preview pane ready to paste into any AI chat.
-- **Vim-safe customizable shortcuts + Cheat Sheet (`F1`):** Defaults avoid Vim conflicts (`Ctrl+Shift+E` Toggle Editor, `Ctrl+Shift+P` Toggle Preview, `Ctrl+Shift+C` Copy for AI, `F1` Shortcuts sheet). Rebindable in **Preferences → Shortcuts**.
+- **Vim-safe customizable shortcuts + Cheat Sheet (`F1`):** Defaults avoid Vim conflicts (`Ctrl+Shift+E` Toggle Editor, `Ctrl+Shift+P` Toggle Preview, `Ctrl+Shift+C` Copy for AI, `F1` Shortcuts sheet, `Ctrl+,` Preferences). Rebindable in **Preferences → Shortcuts**.
 - **Remembered pane layout + Cyberpunk Easter Egg:** Remembers your editor/preview visibility across launches, and shows a terminal easter egg with live shortcut hints and restore buttons if both panes are hidden.
 - **Minimal UI (`Ctrl+Shift+M` or `--minimal`) hides menus, toolbar, and status bar.
 - **Agent-friendly CLI:**** Supports `file.md:42`, `--line N`, `--mode preview|editor|split`, and `--check-config`.

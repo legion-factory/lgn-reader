@@ -73,7 +73,46 @@ QWidget *PreferencesDialog::createEditorTab()
     m_editorTheme = new QComboBox;
     m_editorTheme->addItems(Preferences::availableEditorThemes(m_prefs->configDir()));
     themeLayout->addRow(tr("Editor theme:"), m_editorTheme);
+
+    m_editorPreviewTheme = new QComboBox;
+    m_editorPreviewTheme->addItems(Preferences::availablePreviewThemes(m_prefs->configDir()));
+    themeLayout->addRow(tr("Preview CSS theme:"), m_editorPreviewTheme);
+
+    m_pairThemes = new QCheckBox(tr("Pair editor and preview themes"));
+    m_pairThemes->setChecked(true);
+    m_pairThemes->setToolTip(tr("When enabled, choosing an editor theme also selects the matching preview CSS, and the reverse. Uncheck to pick them independently."));
+    themeLayout->addRow(m_pairThemes);
+
+    auto *themeNote = new QLabel(tr("The preview pane uses its own CSS theme. Solarized (Dark)+ in the editor pairs with Solarized (Dark) in the preview."));
+    themeNote->setWordWrap(true);
+    themeLayout->addRow(themeNote);
     layout->addWidget(themeGroup);
+
+    connect(m_editorTheme, &QComboBox::currentTextChanged, this, [this](const QString &name) {
+        if (m_syncingThemes || !m_pairThemes || !m_pairThemes->isChecked())
+            return;
+        const QString match = Preferences::matchingPreviewTheme(
+            name, Preferences::availablePreviewThemes(m_prefs->configDir()));
+        if (match.isEmpty())
+            return;
+        m_syncingThemes = true;
+        m_previewTheme->setCurrentText(match);
+        m_editorPreviewTheme->setCurrentText(match);
+        m_syncingThemes = false;
+    });
+    connect(m_editorPreviewTheme, &QComboBox::currentTextChanged, this, [this](const QString &name) {
+        if (m_syncingThemes)
+            return;
+        m_syncingThemes = true;
+        m_previewTheme->setCurrentText(name);
+        if (m_pairThemes && m_pairThemes->isChecked()) {
+            const QString match = Preferences::matchingEditorTheme(
+                name, Preferences::availableEditorThemes(m_prefs->configDir()));
+            if (!match.isEmpty())
+                m_editorTheme->setCurrentText(match);
+        }
+        m_syncingThemes = false;
+    });
 
     // Layout group
     auto *layoutGroup = new QGroupBox(tr("Layout"));
@@ -175,8 +214,26 @@ QWidget *PreferencesDialog::createPreviewTab()
     auto *themeLayout = new QFormLayout(themeGroup);
     m_previewTheme = new QComboBox;
     m_previewTheme->addItems(Preferences::availablePreviewThemes(m_prefs->configDir()));
-    themeLayout->addRow(tr("CSS theme:"), m_previewTheme);
+    themeLayout->addRow(tr("Preview CSS theme:"), m_previewTheme);
+    auto *previewNote = new QLabel(tr("This CSS controls the right-hand preview. It is separate from the editor theme unless pairing is enabled on the Editor tab."));
+    previewNote->setWordWrap(true);
+    themeLayout->addRow(previewNote);
     layout->addWidget(themeGroup);
+
+    connect(m_previewTheme, &QComboBox::currentTextChanged, this, [this](const QString &name) {
+        if (m_syncingThemes)
+            return;
+        m_syncingThemes = true;
+        if (m_editorPreviewTheme)
+            m_editorPreviewTheme->setCurrentText(name);
+        if (m_pairThemes && m_pairThemes->isChecked()) {
+            const QString match = Preferences::matchingEditorTheme(
+                name, Preferences::availableEditorThemes(m_prefs->configDir()));
+            if (!match.isEmpty())
+                m_editorTheme->setCurrentText(match);
+        }
+        m_syncingThemes = false;
+    });
 
     // Rendering options
     auto *renderGroup = new QGroupBox(tr("Rendering"));
@@ -275,6 +332,7 @@ QWidget *PreferencesDialog::createShortcutsTab()
 // ---------------------------------------------------------------------------
 void PreferencesDialog::loadSettings()
 {
+    m_syncingThemes = true;
     // Editor
     QFont font = m_prefs->editorFont();
     m_fontFamily->setCurrentFont(font);
@@ -308,6 +366,8 @@ void PreferencesDialog::loadSettings()
 
     // Preview
     m_previewTheme->setCurrentText(m_prefs->htmlStyleName());
+    if (m_editorPreviewTheme)
+        m_editorPreviewTheme->setCurrentText(m_prefs->htmlStyleName());
     m_taskList->setChecked(m_prefs->htmlTaskList());
     m_hardWrap->setChecked(m_prefs->htmlHardWrap());
     m_mathJax->setChecked(m_prefs->htmlMathJax());
@@ -326,6 +386,7 @@ void PreferencesDialog::loadSettings()
     m_keyCopyForAi->setKeySequence(QKeySequence(m_prefs->shortcutCopyForAi()));
     m_keyShowShortcuts->setKeySequence(QKeySequence(m_prefs->shortcutShowShortcuts()));
     m_keyToggleMinimalUi->setKeySequence(QKeySequence(m_prefs->shortcutToggleMinimalUi()));
+    m_syncingThemes = false;
 }
 
 void PreferencesDialog::applySettings()
@@ -362,7 +423,8 @@ void PreferencesDialog::applySettings()
     m_prefs->setExtensionSmartyPants(m_extSmartyPants->isChecked());
 
     // Preview
-    m_prefs->setHtmlStyleName(m_previewTheme->currentText());
+    m_prefs->setHtmlStyleName(m_editorPreviewTheme ? m_editorPreviewTheme->currentText()
+                                                   : m_previewTheme->currentText());
     m_prefs->setHtmlTaskList(m_taskList->isChecked());
     m_prefs->setHtmlHardWrap(m_hardWrap->isChecked());
     m_prefs->setHtmlMathJax(m_mathJax->isChecked());

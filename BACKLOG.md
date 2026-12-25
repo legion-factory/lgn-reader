@@ -21,6 +21,11 @@ legion@lgn-reader:~$ status
 
   Include live shortcut hints. This is the signature pattern for future Lgn\* apps.
 
+## Themes
+
+- Terminal easter egg inherits colors (background, foreground, accents) from the active editor color scheme.
+- Day/Night theme switcher: configurable day theme and night theme pair in Preferences and `settings.ini`, a quick toggle hotkey, and a CLI flag (for example `--theme day|night`).
+
 ## Size optimization
 
 - Evaluate a Windows WebView2 build (`-DWINDOWN_USE_WEBVIEW2=ON`) as a lightweight (~15–20 MB) alternative to bundled QtWebEngine.
