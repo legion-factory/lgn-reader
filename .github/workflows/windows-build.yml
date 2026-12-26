@@ -88,6 +88,7 @@ jobs:
           Copy-Item build\Release\LgnReader.exe deploy\
           & windeployqt deploy\LgnReader.exe --release --no-translations --no-opengl-sw --no-system-d3d-compiler
           Copy-Item -Recurse LICENSE deploy\LICENSE
+          Copy-Item THIRD_PARTY_NOTICES.md deploy\
           Copy-Item AGENTS.md deploy\
           Copy-Item README.md deploy\
           Copy-Item install.ps1 deploy\

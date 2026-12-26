@@ -30,7 +30,7 @@ public:
 
     /// Decide whether the robo-octopus mascot is shown on this entry.
     /// mode: "auto" (~45% chance), "always", or "never".
-    void prepareForShow(const QString &mascotMode);
+    void prepareForShow();
 
     bool isMascotVisible() const { return m_mascotVisible; }
     QColor currentAccentColor() const { return m_mascotColor; }
@@ -72,5 +72,5 @@ private:
     QColor m_cursorColor{0xb5, 0x89, 0x00};
     QColor m_mascotColor{0x93, 0xa1, 0xa1};
     qreal m_mascotOpacity = 0.17;
-    bool m_mascotVisible = false;
+    bool m_mascotVisible = true;
 };

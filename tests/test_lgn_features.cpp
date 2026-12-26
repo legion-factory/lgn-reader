@@ -241,7 +241,6 @@ TEST(LgnPreferencesTest, DayNightThemePairsToggleAndPersistence) {
         EXPECT_EQ(p.nightPreviewTheme(), "Solarized (Dark)");
         EXPECT_EQ(p.shortcutToggleDayNight(), "Ctrl+Shift+T");
         EXPECT_FALSE(p.editorVimMode());
-        EXPECT_EQ(p.easterEggMascot(), "auto");
 
         p.applyNightTheme();
         EXPECT_TRUE(p.isNightThemeActive());
@@ -255,14 +254,28 @@ TEST(LgnPreferencesTest, DayNightThemePairsToggleAndPersistence) {
         EXPECT_EQ(p.htmlStyleName(), "Solarized (Light)");
 
         p.setEditorVimMode(true);
-        p.setEasterEggMascot("always");
         p.sync();
     }
 
     Preferences p2(dir.path());
     EXPECT_TRUE(p2.editorVimMode());
-    EXPECT_EQ(p2.easterEggMascot(), "always");
     EXPECT_EQ(p2.editorStyleName(), "Solarized (Light)+");
+
+    ConfigCheckResult res = Cli::checkConfig(dir.path());
+    EXPECT_TRUE(res.ok) << res.formatReport().toStdString();
+}
+
+
+TEST(LgnPreferencesTest, LegacyEasterEggMascotKeyIsIgnoredCleanly) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    QFile ini(dir.path() + "/settings.ini");
+    ASSERT_TRUE(ini.open(QIODevice::WriteOnly | QIODevice::Text));
+    ini.write("[EasterEgg]\nmascot=never\n\n[Editor]\nvimMode=true\n");
+    ini.close();
+
+    Preferences p(dir.path());
+    EXPECT_TRUE(p.editorVimMode());
 
     ConfigCheckResult res = Cli::checkConfig(dir.path());
     EXPECT_TRUE(res.ok) << res.formatReport().toStdString();

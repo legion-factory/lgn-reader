@@ -470,7 +470,6 @@ bool Preferences::toggleDayNightTheme()
 }
 
 // -- Easter Egg ------------------------------------------------------------
-PREF_STRING("EasterEgg/mascot", easterEggMascot, setEasterEggMascot, "auto")
 
 PREF_STRING("Shortcuts/toggleMinimalUi", shortcutToggleMinimalUi, setShortcutToggleMinimalUi, "Ctrl+Shift+M")
 PREF_STRING("Shortcuts/toggleDayNight",  shortcutToggleDayNight,  setShortcutToggleDayNight,  "Ctrl+Shift+T")

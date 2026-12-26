@@ -8,9 +8,9 @@ Built as a focused fork of [WinDown 3000](https://github.com/andrewhofmann/WinDo
 
 - **Lightweight Windows WebView2 Preview:** Uses Windows' built-in Edge WebView2 runtime instead of bundling Chromium, keeping the portable ZIP compact (~15–20 MB).
 - **Cohesive Themed Chrome:** Menu bar, dropdown menus, formatting toolbar (with auto-tinted icons), status bar, and splitter all dynamically inherit the active editor color scheme in both dark and light themes.
-- **Day / Night Theme Switcher (`Ctrl+Shift+T` & `--theme day|night`):** Configure separate Day and Night editor+preview theme pairs in Preferences or `settings.ini` and flip between them with one hotkey or CLI flag.
-- **Optional Vim-lite Editor Mode:** Toggleable in **Preferences → Editor** (`editor/vimMode=true`): Normal / Insert / Visual / Visual-Line modes, core motions (`hjkl`, `w b e`, `0 ^ $`, `gg G`, `Ctrl+D/U`), edits (`i a I A o O`, `x`, `dd`, `yy`, `p P`, `u`/`Ctrl+R`, visual `d`/`y`), search (`/`, `n`, `N`), block cursor, and themed status-bar mode indicator.
-- **Themed Terminal Easter Egg + Blueprint Robo-Octopus:** Hiding both panes reveals a WezTerm-style terminal that inherits the active color scheme and occasionally greets you with the Legion Factory blueprint robo-octopus SVG perched on the bottom-right corner (`EasterEgg/mascot=auto|always|never`).
+- **Day / Night Theme Switcher (`Ctrl+Shift+T`, top toolbar button, & `--theme day|night`):** Configure separate Day and Night editor+preview theme pairs in Preferences or `settings.ini` and flip between them from the top toolbar, hotkey, or CLI flag.
+- **Full Vim Mode (FakeVim):** Toggleable right from the top toolbar (**VIM** button), **View → Vim Mode**, or **Preferences → Editor** (`editor/vimMode=true`). Powered by Qt Creator's [FakeVim](https://github.com/hluk/FakeVim) engine (`cw`, `ciw`, `di"`, `ca(`, `f`/`t`, counts like `3j`/`2dw`, `.` repeat, `u`/`Ctrl+R`, visual & visual-block, `/`/`n`/`N`, registers, macros, `:w`, `:q`, `:wq`, `:s///g`, etc.) with themed status/command bar.
+- **Themed Terminal Easter Egg + Blueprint Robo-Octopus:** Hiding both panes reveals a WezTerm-style terminal that inherits the active color scheme and greets you with the Legion Factory blueprint robo-octopus SVG perched on the bottom-right corner.
 - **Instant double-click `.md` opening:** No bogus "Save changes to Welcome document?" prompt, plus fixed `File → New` path handling.
 - **Built-in Solarized Dark & Light + custom `themes/`:** Automatically discovers custom `.style` and `.css` themes in your config folder with live hot-reload.
 - **Text-based `settings.ini` (no Registry hacks):** Easy to read, version, or let your AI agent customize. Changes hot-reload automatically.
@@ -30,7 +30,7 @@ Built as a focused fork of [WinDown 3000](https://github.com/andrewhofmann/WinDo
 
 ## Credits & License
 
-LgnReader is licensed under the **MIT License** (see [`LICENSE/lgnreader.txt`](LICENSE/lgnreader.txt)).
+LgnReader is licensed under the **GNU General Public License v3.0 (GPL-3.0)** (see [`LICENSE/lgnreader.txt`](LICENSE/lgnreader.txt) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
 
 LgnReader is a fork of **WinDown 3000** by Andrew Hofmann (with the `Document::startNew()` fix by `danielwjohnston`), which is based on **MacDown 3000** by Schuyler Erle and **MacDown** by Tzu-ping Chung. All upstream and bundled third-party licenses are preserved intact in the [`LICENSE/`](LICENSE/) directory.
 

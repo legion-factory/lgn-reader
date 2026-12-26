@@ -1,27 +1,25 @@
 #pragma once
 
 #include <QPlainTextEdit>
+#include <QTextEdit>
 #include "MarkdownHighlighter.h"
 
 class Preferences;
 
+namespace FakeVim::Internal {
+class FakeVimHandler;
+struct ExCommand;
+}
+
 /// Markdown editor widget with syntax highlighting, auto-completion,
-/// bracket pairing, smart list continuation, and optional Vim-lite mode.
+/// bracket pairing, smart list continuation, and optional FakeVim mode.
 class Editor : public QPlainTextEdit
 {
     Q_OBJECT
 
 public:
-    enum class VimMode {
-        Disabled,
-        Normal,
-        Insert,
-        Visual,
-        VisualLine
-    };
-    Q_ENUM(VimMode)
-
     explicit Editor(Preferences *prefs, QWidget *parent = nullptr);
+    ~Editor() override;
 
     void applyTheme(const EditorTheme &theme);
     void applyPreferences();
@@ -31,10 +29,15 @@ public:
     MarkdownHighlighter *highlighter() const { return m_highlighter; }
     const EditorTheme &currentTheme() const { return m_currentTheme; }
 
-    // Vim-lite mode API
-    VimMode vimMode() const { return m_vimMode; }
+    // FakeVim mode API
+    bool isVimEnabled() const { return m_fakeVim != nullptr; }
     void setVimEnabled(bool enabled);
-    QString vimModeLabel() const;
+    FakeVim::Internal::FakeVimHandler *fakeVimHandler() const { return m_fakeVim; }
+
+    QString vimCommandBuffer() const { return m_vimCommandBuffer; }
+    QString vimStatusData() const { return m_vimStatusData; }
+    int vimMessageLevel() const { return m_vimMessageLevel; }
+    QString vimStatusText() const;
 
     // Public formatting actions (called from MainWindow menus/toolbar)
     void toggleBold();
@@ -44,25 +47,25 @@ public:
 
 signals:
     void wordCountChanged(int words, int chars);
-    void vimModeChanged(Editor::VimMode mode);
-    void vimSearchRequested();
-    void vimSearchNextRequested();
-    void vimSearchPrevRequested();
+    void vimStatusChanged(const QString &statusText, const QString &statusData, int messageLevel);
+    void vimExtraInformation(const QString &text);
+    void vimSaveRequested();
+    void vimCloseRequested(bool force);
+    void vimSaveAndCloseRequested();
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void insertFromMimeData(const QMimeData *source) override;
 
 private:
-    bool handleVimKeyPress(QKeyEvent *event);
-    bool applyVimMotion(QKeyEvent *event, QTextCursor &cur, QTextCursor::MoveMode moveMode);
-    void setVimMode(VimMode mode);
-    void updateVimCursorWidth();
-    void updateVisualSelection(int targetPos);
-    void vimDeleteCurrentLine();
-    void vimYankCurrentLine();
-    void vimPaste(bool before);
-    int visibleLineCount() const;
+    void setupFakeVim();
+    void teardownFakeVim();
+    void updateVimExtraSelections();
+    void highlightVimMatches(const QString &pattern);
+    void handleVimBlockSelection(const QTextCursor &tc);
+    void disableVimBlockSelection();
+    void updateVimBlockSelection();
+    void handleVimExCommand(bool *handled, const FakeVim::Internal::ExCommand &cmd);
 
     void handleReturn();
     void handleTab(bool shift);
@@ -77,10 +80,15 @@ private:
     QTimer *m_wordCountTimer;
     EditorTheme m_currentTheme;
 
-    // Vim-lite state
-    VimMode m_vimMode = VimMode::Disabled;
-    QChar m_vimPendingKey;
-    QString m_vimRegister;
-    bool m_vimRegisterLinewise = false;
-    int m_vimVisualAnchor = 0;
+    // FakeVim state (nullptr when Vim mode is OFF -> zero key interception)
+    FakeVim::Internal::FakeVimHandler *m_fakeVim = nullptr;
+    QString m_vimCommandBuffer;
+    QString m_vimStatusData;
+    int m_vimMessageLevel = 0;
+    bool m_vimInsertMode = false;
+    bool m_vimHasBlockSelection = false;
+    QList<QTextEdit::ExtraSelection> m_vimSearchSelections;
+    QList<QTextEdit::ExtraSelection> m_vimBlockSelections;
+    QList<QTextEdit::ExtraSelection> m_vimClearSelections;
+    QList<QTextEdit::ExtraSelection> m_vimExtraSelections;
 };

@@ -93,9 +93,6 @@ dayPreviewTheme=Solarized (Light)
 nightEditorTheme=Solarized (Dark)+
 nightPreviewTheme=Solarized (Dark)
 
-[EasterEgg]
-mascot=auto
-
 [Shortcuts]
 toggleEditor=Ctrl+Shift+E
 togglePreview=Ctrl+Shift+P

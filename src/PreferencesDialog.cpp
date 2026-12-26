@@ -171,7 +171,7 @@ QWidget *PreferencesDialog::createEditorTab()
     m_showWordCount = new QCheckBox(tr("Show word count in status bar"));
     m_syncScrolling = new QCheckBox(tr("Sync editor and preview scrolling"));
     m_autoReload = new QCheckBox(tr("Auto-reload file silently when modified externally"));
-    m_vimMode = new QCheckBox(tr("Enable Vim-lite mode (Normal / Insert / Visual)"));
+    m_vimMode = new QCheckBox(tr("Enable Vim mode (FakeVim)"));
     m_completeMatching = new QCheckBox(tr("Auto-complete matching brackets and quotes"));
     m_autoIncrementLists = new QCheckBox(tr("Auto-increment numbered lists"));
     m_convertTabs = new QCheckBox(tr("Convert tabs to spaces"));
@@ -180,15 +180,6 @@ QWidget *PreferencesDialog::createEditorTab()
     behaviorLayout->addWidget(m_syncScrolling);
     behaviorLayout->addWidget(m_autoReload);
     behaviorLayout->addWidget(m_vimMode);
-    auto *mascotRow = new QHBoxLayout;
-    mascotRow->addWidget(new QLabel(tr("Easter-egg mascot:")));
-    m_easterEggMascot = new QComboBox;
-    m_easterEggMascot->addItem(tr("Auto (~45% surprise)"), QStringLiteral("auto"));
-    m_easterEggMascot->addItem(tr("Always show"), QStringLiteral("always"));
-    m_easterEggMascot->addItem(tr("Never show"), QStringLiteral("never"));
-    mascotRow->addWidget(m_easterEggMascot);
-    mascotRow->addStretch();
-    behaviorLayout->addLayout(mascotRow);
     behaviorLayout->addWidget(m_completeMatching);
     behaviorLayout->addWidget(m_autoIncrementLists);
     behaviorLayout->addWidget(m_convertTabs);
@@ -389,10 +380,6 @@ void PreferencesDialog::loadSettings()
     if (m_dayPreviewTheme) m_dayPreviewTheme->setCurrentText(m_prefs->dayPreviewTheme());
     if (m_nightEditorTheme) m_nightEditorTheme->setCurrentText(m_prefs->nightEditorTheme());
     if (m_nightPreviewTheme) m_nightPreviewTheme->setCurrentText(m_prefs->nightPreviewTheme());
-    if (m_easterEggMascot) {
-        int idx = m_easterEggMascot->findData(m_prefs->easterEggMascot().trimmed().toLower());
-        m_easterEggMascot->setCurrentIndex(idx >= 0 ? idx : 0);
-    }
     m_completeMatching->setChecked(m_prefs->editorCompleteMatchingCharacters());
     m_autoIncrementLists->setChecked(m_prefs->editorAutoIncrementNumberedLists());
     m_convertTabs->setChecked(m_prefs->editorConvertTabs());
@@ -458,8 +445,6 @@ void PreferencesDialog::applySettings()
     if (m_dayPreviewTheme) m_prefs->setDayPreviewTheme(m_dayPreviewTheme->currentText());
     if (m_nightEditorTheme) m_prefs->setNightEditorTheme(m_nightEditorTheme->currentText());
     if (m_nightPreviewTheme) m_prefs->setNightPreviewTheme(m_nightPreviewTheme->currentText());
-    if (m_easterEggMascot)
-        m_prefs->setEasterEggMascot(m_easterEggMascot->currentData().toString());
     m_prefs->setEditorCompleteMatchingCharacters(m_completeMatching->isChecked());
     m_prefs->setEditorAutoIncrementNumberedLists(m_autoIncrementLists->isChecked());
     m_prefs->setEditorConvertTabs(m_convertTabs->isChecked());

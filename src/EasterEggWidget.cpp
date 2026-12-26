@@ -9,7 +9,6 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
-#include <QRandomGenerator>
 #include <QResizeEvent>
 #include <QShowEvent>
 #include <QSizePolicy>
@@ -209,7 +208,7 @@ EasterEggWidget::EasterEggWidget(QWidget *parent)
     // Mascot overlay sits above m_window so its blueprint hooks wrap cleanly
     // around the bottom-right border without ever blocking mouse clicks.
     m_mascotOverlay = new MascotOverlay(this);
-    m_mascotOverlay->hide();
+    m_mascotOverlay->show();
 
     connect(m_btnEditor,  &QPushButton::clicked, this, &EasterEggWidget::restoreEditorRequested);
     connect(m_btnPreview, &QPushButton::clicked, this, &EasterEggWidget::restorePreviewRequested);
@@ -384,24 +383,13 @@ void EasterEggWidget::rebuildPromptHtml()
     }
 }
 
-void EasterEggWidget::prepareForShow(const QString &mascotMode)
+void EasterEggWidget::prepareForShow()
 {
-    const QString mode = mascotMode.trimmed().toLower();
-    if (mode == QStringLiteral("always")) {
-        m_mascotVisible = true;
-    } else if (mode == QStringLiteral("never")) {
-        m_mascotVisible = false;
-    } else {
-        // "auto": ~45% chance on each entry so it feels like a genuine surprise
-        m_mascotVisible = QRandomGenerator::global()->bounded(100) < 45;
-    }
-
+    m_mascotVisible = true;
     if (m_mascotOverlay) {
-        m_mascotOverlay->setVisible(m_mascotVisible);
-        if (m_mascotVisible) {
-            positionMascotOverlay();
-            m_mascotOverlay->raise();
-        }
+        m_mascotOverlay->setVisible(true);
+        positionMascotOverlay();
+        m_mascotOverlay->raise();
     }
 }
 

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <QApplication>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTextCursor>
 #include "Editor.h"
@@ -13,7 +14,8 @@ static char *argv[] = {(char *)"test_editor"};
 class EditorTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        prefs = new Preferences();
+        ASSERT_TRUE(tempDir.isValid());
+        prefs = new Preferences(tempDir.path());
         editor = new Editor(prefs);
         editor->show();
     }
@@ -21,6 +23,7 @@ protected:
         delete editor;
         delete prefs;
     }
+    QTemporaryDir tempDir;
     Preferences *prefs;
     Editor *editor;
 
@@ -234,146 +237,122 @@ TEST_F(EditorTest, WordCountSignalEmitted) {
 
 
 // ---------------------------------------------------------------------------
-// Vim-lite mode tests
+// FakeVim mode integration tests
 // ---------------------------------------------------------------------------
-TEST_F(EditorTest, VimModeEnableDisableAndTransitions) {
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Disabled);
-    EXPECT_TRUE(editor->vimModeLabel().isEmpty());
+#include <fakevim/fakevimhandler.h>
 
-    QSignalSpy spy(editor, &Editor::vimModeChanged);
-    prefs->setEditorVimMode(true);
-    editor->applyPreferences();
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Normal);
-    EXPECT_EQ(editor->vimModeLabel(), "-- NORMAL --");
-    EXPECT_GE(editor->cursorWidth(), 8);
-
-    // i -> Insert mode (thin cursor)
-    QTest::keyClick(editor, Qt::Key_I);
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Insert);
-    EXPECT_EQ(editor->vimModeLabel(), "-- INSERT --");
-    EXPECT_EQ(editor->cursorWidth(), 1);
-
-    // Typing works in Insert mode
-    typeText("hello");
-    EXPECT_EQ(editor->toPlainText(), "hello");
-
-    // Esc -> back to Normal mode (block cursor)
-    QTest::keyClick(editor, Qt::Key_Escape);
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Normal);
-    EXPECT_GE(editor->cursorWidth(), 8);
-
-    // v -> Visual, Esc -> Normal
-    QTest::keyClick(editor, Qt::Key_V);
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Visual);
-    EXPECT_EQ(editor->vimModeLabel(), "-- VISUAL --");
-    QTest::keyClick(editor, Qt::Key_Escape);
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Normal);
-
-    // V -> VisualLine, Esc -> Normal
-    QTest::keyClick(editor, Qt::Key_V, Qt::ShiftModifier);
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::VisualLine);
-    EXPECT_EQ(editor->vimModeLabel(), "-- VISUAL LINE --");
-    QTest::keyClick(editor, Qt::Key_Escape);
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Normal);
-
-    // Disable restores Disabled state and thin cursor
+TEST_F(EditorTest, VimOffPassesKeysThroughNormally) {
     prefs->setEditorVimMode(false);
     editor->applyPreferences();
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Disabled);
-    EXPECT_EQ(editor->cursorWidth(), 1);
-    EXPECT_GE(spy.count(), 5);
+    EXPECT_FALSE(editor->isVimEnabled());
+    EXPECT_EQ(editor->fakeVimHandler(), nullptr);
+
+    editor->setPlainText("hello world");
+    setCursorPosition(0);
+    // Typing 'cw' with Vim OFF must insert literal "cw", not change word
+    QTest::keyClick(editor, Qt::Key_C);
+    QTest::keyClick(editor, Qt::Key_W);
+    EXPECT_EQ(editor->toPlainText(), "cwhello world");
 }
 
-TEST_F(EditorTest, VimMotionsBasicAndLine) {
+TEST_F(EditorTest, FakeVimChangeWordAndRepeat) {
     prefs->setEditorVimMode(true);
     editor->applyPreferences();
-    editor->setPlainText("  alpha beta\nsecond line\nthird line");
+    ASSERT_TRUE(editor->isVimEnabled());
+    ASSERT_NE(editor->fakeVimHandler(), nullptr);
+
+    editor->setPlainText("alpha beta gamma");
     setCursorPosition(0);
 
-    // ^ jumps to first non-whitespace ('a' at index 2)
-    QTest::keyClick(editor, Qt::Key_AsciiCircum, Qt::ShiftModifier);
-    EXPECT_EQ(editor->textCursor().position(), 2);
+    // cw replaces "alpha" and enters insert mode
+    editor->fakeVimHandler()->handleInput("cwONE<Esc>");
+    EXPECT_EQ(editor->toPlainText(), "ONE beta gamma");
 
-    // l moves right, h moves left
-    QTest::keyClick(editor, Qt::Key_L);
-    EXPECT_EQ(editor->textCursor().position(), 3);
-    QTest::keyClick(editor, Qt::Key_H);
-    EXPECT_EQ(editor->textCursor().position(), 2);
+    // Move to next word ("beta") and repeat with '.'
+    editor->fakeVimHandler()->handleInput("w.");
+    EXPECT_EQ(editor->toPlainText(), "ONE ONE gamma");
 
-    // $ moves to end of first line, 0 moves to start
-    QTest::keyClick(editor, Qt::Key_Dollar, Qt::ShiftModifier);
-    EXPECT_EQ(editor->textCursor().position(), 12);
-    QTest::keyClick(editor, Qt::Key_0);
-    EXPECT_EQ(editor->textCursor().position(), 0);
+    // Undo with 'u' restores "beta"
+    editor->fakeVimHandler()->handleInput("u");
+    EXPECT_EQ(editor->toPlainText(), "ONE beta gamma");
+}
 
-    // j moves down, k moves up
-    QTest::keyClick(editor, Qt::Key_J);
+TEST_F(EditorTest, FakeVimTextObjectsAndDeleteCounts) {
+    prefs->setEditorVimMode(true);
+    editor->applyPreferences();
+    ASSERT_TRUE(editor->isVimEnabled());
+
+    // ciw replaces inner word when cursor is in the middle of a word
+    editor->setPlainText("hello world again");
+    setCursorPosition(8); // inside "world"
+    editor->fakeVimHandler()->handleInput("ciwLGN<Esc>");
+    EXPECT_EQ(editor->toPlainText(), "hello LGN again");
+
+    // dw deletes one word; 2dw deletes two words
+    editor->setPlainText("one two three four");
+    setCursorPosition(0);
+    editor->fakeVimHandler()->handleInput("dw");
+    EXPECT_EQ(editor->toPlainText(), "two three four");
+
+    editor->fakeVimHandler()->handleInput("2dw");
+    EXPECT_EQ(editor->toPlainText(), "four");
+}
+
+TEST_F(EditorTest, FakeVimCountedMotionsAndLineJump) {
+    prefs->setEditorVimMode(true);
+    editor->applyPreferences();
+    ASSERT_TRUE(editor->isVimEnabled());
+
+    editor->setPlainText("line1\nline2\nline3\nline4\nline5");
+    setCursorPosition(0);
+
+    // 3j moves down 3 lines to line4 (0-based block 3)
+    editor->fakeVimHandler()->handleInput("3j");
+    EXPECT_EQ(editor->textCursor().blockNumber(), 3);
+
+    // :2<CR> jumps to line 2 (0-based block 1)
+    editor->fakeVimHandler()->handleInput(":2<CR>");
     EXPECT_EQ(editor->textCursor().blockNumber(), 1);
-    QTest::keyClick(editor, Qt::Key_K);
-    EXPECT_EQ(editor->textCursor().blockNumber(), 0);
-
-    // G moves to last line, gg moves to start
-    QTest::keyClick(editor, Qt::Key_G, Qt::ShiftModifier);
-    EXPECT_EQ(editor->textCursor().blockNumber(), 2);
-    QTest::keyClick(editor, Qt::Key_G);
-    QTest::keyClick(editor, Qt::Key_G);
-    EXPECT_EQ(editor->textCursor().position(), 0);
 }
 
-TEST_F(EditorTest, VimDeleteYankPasteUndoRedo) {
+TEST_F(EditorTest, FakeVimExCommandsEmitSignals) {
     prefs->setEditorVimMode(true);
     editor->applyPreferences();
-    editor->setPlainText("line1\nline2\nline3");
+    ASSERT_TRUE(editor->isVimEnabled());
+
+    QSignalSpy spySave(editor, &Editor::vimSaveRequested);
+    QSignalSpy spyClose(editor, &Editor::vimCloseRequested);
+    QSignalSpy spySaveClose(editor, &Editor::vimSaveAndCloseRequested);
+
+    editor->fakeVimHandler()->handleInput(":w<CR>");
+    EXPECT_EQ(spySave.count(), 1);
+
+    editor->fakeVimHandler()->handleInput(":q<CR>");
+    ASSERT_EQ(spyClose.count(), 1);
+    EXPECT_FALSE(spyClose.takeFirst().at(0).toBool());
+
+    editor->fakeVimHandler()->handleInput(":q!<CR>");
+    ASSERT_EQ(spyClose.count(), 1);
+    EXPECT_TRUE(spyClose.takeFirst().at(0).toBool());
+
+    editor->fakeVimHandler()->handleInput(":wq<CR>");
+    EXPECT_EQ(spySaveClose.count(), 1);
+}
+
+TEST_F(EditorTest, FakeVimToggleOffRestoresNormalEditing) {
+    prefs->setEditorVimMode(true);
+    editor->applyPreferences();
+    EXPECT_TRUE(editor->isVimEnabled());
+
+    prefs->setEditorVimMode(false);
+    editor->applyPreferences();
+    EXPECT_FALSE(editor->isVimEnabled());
+
+    editor->setPlainText("abc");
     setCursorPosition(0);
-
-    // dd deletes line1 and yanks it
     QTest::keyClick(editor, Qt::Key_D);
-    QTest::keyClick(editor, Qt::Key_D);
-    EXPECT_EQ(editor->toPlainText(), "line2\nline3");
-
-    // p pastes line1 below current line (line2)
-    QTest::keyClick(editor, Qt::Key_P);
-    EXPECT_EQ(editor->toPlainText(), "line2\nline1\nline3");
-
-    // u undoes paste
-    QTest::keyClick(editor, Qt::Key_U);
-    EXPECT_EQ(editor->toPlainText(), "line2\nline3");
-
-    // Ctrl+R redoes paste
-    QTest::keyClick(editor, Qt::Key_R, Qt::ControlModifier);
-    EXPECT_EQ(editor->toPlainText(), "line2\nline1\nline3");
-
-    // yy yanks current line (line1) and P pastes it above
-    QTest::keyClick(editor, Qt::Key_Y);
-    QTest::keyClick(editor, Qt::Key_Y);
-    QTest::keyClick(editor, Qt::Key_P, Qt::ShiftModifier);
-    EXPECT_EQ(editor->toPlainText(), "line2\nline1\nline1\nline3");
-}
-
-TEST_F(EditorTest, VimVisualDeleteAndSearchSignals) {
-    prefs->setEditorVimMode(true);
-    editor->applyPreferences();
-    editor->setPlainText("abcdef");
-    setCursorPosition(1); // 'b'
-
-    // v + l + l + d deletes "bc"
-    QTest::keyClick(editor, Qt::Key_V);
-    QTest::keyClick(editor, Qt::Key_L);
-    QTest::keyClick(editor, Qt::Key_L);
-    QTest::keyClick(editor, Qt::Key_D);
-    EXPECT_EQ(editor->vimMode(), Editor::VimMode::Normal);
-    EXPECT_EQ(editor->toPlainText(), "adef");
-
-    // Search signals: /, n, N
-    QSignalSpy spySearch(editor, &Editor::vimSearchRequested);
-    QSignalSpy spyNext(editor, &Editor::vimSearchNextRequested);
-    QSignalSpy spyPrev(editor, &Editor::vimSearchPrevRequested);
-    QTest::keyClick(editor, Qt::Key_Slash);
-    QTest::keyClick(editor, Qt::Key_N);
-    QTest::keyClick(editor, Qt::Key_N, Qt::ShiftModifier);
-    EXPECT_EQ(spySearch.count(), 1);
-    EXPECT_EQ(spyNext.count(), 1);
-    EXPECT_EQ(spyPrev.count(), 1);
+    QTest::keyClick(editor, Qt::Key_W);
+    EXPECT_EQ(editor->toPlainText(), "dwabc");
 }
 
 int main(int argc, char **argv) {

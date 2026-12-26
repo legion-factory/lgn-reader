@@ -74,6 +74,7 @@ private:
     void onTogglePreview();
     void onToggleMinimalUi();
     void onToggleDayNight();
+    void onToggleVimMode(bool enabled);
     void onEditorScrollChanged();
     void onPreviewScrollChanged(qreal fraction);
     void onCheckboxToggled(int index);
@@ -94,8 +95,11 @@ private:
     QStackedWidget *m_centralStack;
     QLabel *m_wordCountLabel;
     QLabel *m_vimModeLabel = nullptr;
+    QLabel *m_vimStatusDataLabel = nullptr;
     QLabel *m_minimalHint = nullptr;
     QToolBar *m_toolbar = nullptr;
+    QToolButton *m_vimBtn = nullptr;
+    QToolButton *m_themeBtn = nullptr;
     QToolButton *m_layoutBtn = nullptr;
     FindReplaceDialog *m_findReplace = nullptr;
 
@@ -106,6 +110,7 @@ private:
     QAction *m_actShowShortcuts = nullptr;
     QAction *m_actToggleMinimalUi = nullptr;
     QAction *m_actToggleDayNight = nullptr;
+    QAction *m_actToggleVimMode = nullptr;
     QAction *m_actNew = nullptr;
     QAction *m_actOpen = nullptr;
     QAction *m_actSave = nullptr;
@@ -123,6 +128,7 @@ private:
     bool m_minimalUi = false;
     bool m_minimalOverridden = false;
     bool m_syncingScroll = false;
+    bool m_forceClose = false;
     qreal m_lastPreviewScroll = 0.0;
     QTimer *m_scrollSyncTimer = nullptr;
     QTimer *m_externalReloadTimer = nullptr;

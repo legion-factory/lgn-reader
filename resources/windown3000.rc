@@ -12,7 +12,7 @@ BEGIN
             VALUE "FileDescription",  "LgnReader - AI-Native Markdown Reader & Editor"
             VALUE "FileVersion",      "0.2.0"
             VALUE "InternalName",     "LgnReader"
-            VALUE "LegalCopyright",   "Copyright (c) 2026 Legion Factory / Andrei Viktorov (MIT License)"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Legion Factory / Andrei Viktorov (GPL-3.0)"
             VALUE "OriginalFilename", "LgnReader.exe"
             VALUE "ProductName",      "LgnReader"
             VALUE "ProductVersion",   "0.2.0"

@@ -24,11 +24,14 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
+#include <QPainterPath>
+#include <cmath>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTextBlock>
 #include <QTextStream>
 #include <QToolBar>
@@ -67,6 +70,44 @@ QIcon tintedToolbarIcon(const QString &name, const QColor &color)
         }
     }
     return QIcon(QPixmap::fromImage(img));
+}
+
+
+QIcon dayNightToolbarIcon(bool showSun, const QColor &color)
+{
+    const int size = 48; // 2x HiDPI canvas for 24x24 icon
+    QPixmap pm(size, size);
+    pm.fill(Qt::transparent);
+
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    if (showSun) {
+        QPen pen(color, 3.2, Qt::SolidLine, Qt::RoundCap);
+        p.setPen(pen);
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QPointF(24.0, 24.0), 7.5, 7.5);
+        for (int i = 0; i < 8; ++i) {
+            const qreal angle = i * (3.14159265358979323846 / 4.0);
+            const qreal c = std::cos(angle);
+            const qreal s = std::sin(angle);
+            p.drawLine(QPointF(24.0 + c * 12.0, 24.0 + s * 12.0),
+                       QPointF(24.0 + c * 17.0, 24.0 + s * 17.0));
+        }
+    } else {
+        // Crescent moon
+        QPainterPath outer;
+        outer.addEllipse(QPointF(24.0, 24.0), 13.5, 13.5);
+        QPainterPath inner;
+        inner.addEllipse(QPointF(30.5, 19.0), 11.5, 11.5);
+        QPainterPath moon = outer.subtracted(inner);
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        p.drawPath(moon);
+    }
+    p.end();
+    pm.setDevicePixelRatio(2.0);
+    return QIcon(pm);
 }
 
 } // namespace
@@ -196,21 +237,24 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_document, &Document::modifiedChanged, this, &MainWindow::updateTitle);
     connect(m_document, &Document::fileChangedExternally, this, &MainWindow::onFileChangedExternally);
     connect(m_editor, &Editor::wordCountChanged, this, &MainWindow::onWordCountChanged);
-    connect(m_editor, &Editor::vimModeChanged, this, [this](Editor::VimMode) {
+    connect(m_editor, &Editor::vimStatusChanged, this,
+            [this](const QString &, const QString &, int) {
         updateVimModeIndicator();
     });
-    connect(m_editor, &Editor::vimSearchRequested, this, &MainWindow::onFindReplace);
-    connect(m_editor, &Editor::vimSearchNextRequested, this, [this]() {
-        if (m_findReplace)
-            m_findReplace->findNext();
-        else
-            onFindReplace();
+    connect(m_editor, &Editor::vimExtraInformation, this, [this](const QString &info) {
+        if (!info.isEmpty())
+            statusBar()->showMessage(info, 4000);
     });
-    connect(m_editor, &Editor::vimSearchPrevRequested, this, [this]() {
-        if (m_findReplace)
-            m_findReplace->findPrevious();
-        else
-            onFindReplace();
+    connect(m_editor, &Editor::vimSaveRequested, this, &MainWindow::onSave);
+    connect(m_editor, &Editor::vimCloseRequested, this, [this](bool force) {
+        m_forceClose = force;
+        close();
+        m_forceClose = false;
+    });
+    connect(m_editor, &Editor::vimSaveAndCloseRequested, this, [this]() {
+        onSave();
+        if (!m_document->isModified())
+            close();
     });
 
     // Bidirectional scroll sync
@@ -233,6 +277,16 @@ MainWindow::MainWindow(QWidget *parent)
         applyChromeTheme();
         m_document->renderNow();
         applyShortcuts();
+        if (m_actToggleVimMode) {
+            m_actToggleVimMode->blockSignals(true);
+            m_actToggleVimMode->setChecked(m_prefs->editorVimMode());
+            m_actToggleVimMode->blockSignals(false);
+        }
+        if (m_vimBtn) {
+            m_vimBtn->blockSignals(true);
+            m_vimBtn->setChecked(m_prefs->editorVimMode());
+            m_vimBtn->blockSignals(false);
+        }
         updateVimModeIndicator();
         updateStatusBarVisibility();
     });
@@ -686,6 +740,12 @@ void MainWindow::createActions()
     m_actToggleDayNight = new QAction(tr("Toggle &Day / Night Theme"), this);
     connect(m_actToggleDayNight, &QAction::triggered, this, &MainWindow::onToggleDayNight);
 
+    m_actToggleVimMode = new QAction(tr("&Vim Mode"), this);
+    m_actToggleVimMode->setCheckable(true);
+    m_actToggleVimMode->setChecked(m_prefs->editorVimMode());
+    m_actToggleVimMode->setToolTip(tr("Toggle Vim Mode (FakeVim)"));
+    connect(m_actToggleVimMode, &QAction::toggled, this, &MainWindow::onToggleVimMode);
+
     m_actNew = new QAction(tr("&New"), this);
     m_actNew->setShortcut(QKeySequence::New);
     connect(m_actNew, &QAction::triggered, this, &MainWindow::onNew);
@@ -847,6 +907,7 @@ void MainWindow::createMenus()
     viewMenu->addAction(m_actTogglePreview);
     viewMenu->addAction(m_actToggleMinimalUi);
     viewMenu->addAction(m_actToggleDayNight);
+    viewMenu->addAction(m_actToggleVimMode);
     viewMenu->addSeparator();
     viewMenu->addAction(m_actShowShortcuts);
     viewMenu->addAction(m_actPrefs);
@@ -866,7 +927,9 @@ void MainWindow::createMenus()
                "based on MacDown 3000 by Schuyler Erle and MacDown by Tzu-ping Chung.</p>"
                "<p><a href=\"https://github.com/legion-factory/lgn-reader\">"
                "github.com/legion-factory/lgn-reader</a></p>"
-               "<p>Licensed under the MIT License.</p>")
+               "<p>Includes FakeVim (Qt Creator Vim engine by The Qt Company / hluk).</p>"
+               "<p>Licensed under the GNU General Public License v3.0 (GPL-3.0). "
+               "See LICENSE/lgnreader.txt and THIRD_PARTY_NOTICES.md.</p>")
             .arg(QApplication::applicationVersion()));
     });
 }
@@ -981,6 +1044,30 @@ void MainWindow::createToolBar()
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     toolbar->addWidget(spacer);
 
+    // Vim mode toggle button (checkable, bidirectionally synced with menu & settings)
+    m_vimBtn = new QToolButton(toolbar);
+    m_vimBtn->setObjectName(QStringLiteral("vimToggleBtn"));
+    m_vimBtn->setText(tr("VIM"));
+    m_vimBtn->setCheckable(true);
+    m_vimBtn->setChecked(m_prefs->editorVimMode());
+    m_vimBtn->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    m_vimBtn->setToolTip(tr("Toggle Vim Mode (FakeVim)"));
+    connect(m_vimBtn, &QToolButton::toggled, this, [this](bool checked) {
+        if (m_actToggleVimMode && m_actToggleVimMode->isChecked() != checked)
+            m_actToggleVimMode->setChecked(checked);
+        else
+            onToggleVimMode(checked);
+    });
+    toolbar->addWidget(m_vimBtn);
+
+    // Day/Night theme toggle button
+    m_themeBtn = new QToolButton(toolbar);
+    m_themeBtn->setObjectName(QStringLiteral("themeToggleBtn"));
+    m_themeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_themeBtn->setToolTip(tr("Toggle Day/Night Theme (%1)").arg(m_prefs->shortcutToggleDayNight()));
+    connect(m_themeBtn, &QToolButton::clicked, this, &MainWindow::onToggleDayNight);
+    toolbar->addWidget(m_themeBtn);
+
     m_layoutBtn = new QToolButton;
     m_layoutBtn->setIcon(icon("layout"));
     m_layoutBtn->setProperty("iconName", QStringLiteral("layout"));
@@ -1000,7 +1087,12 @@ void MainWindow::createStatusBar()
     m_vimModeLabel = new QLabel(this);
     m_vimModeLabel->setObjectName(QStringLiteral("vimModeLabel"));
     m_vimModeLabel->hide();
-    statusBar()->addWidget(m_vimModeLabel);
+    statusBar()->addWidget(m_vimModeLabel, 1);
+
+    m_vimStatusDataLabel = new QLabel(this);
+    m_vimStatusDataLabel->setObjectName(QStringLiteral("vimStatusDataLabel"));
+    m_vimStatusDataLabel->hide();
+    statusBar()->addPermanentWidget(m_vimStatusDataLabel);
 
     m_wordCountLabel->setText(tr("  0 words  |  0 characters  "));
     statusBar()->addPermanentWidget(m_wordCountLabel);
@@ -1027,12 +1119,29 @@ void MainWindow::updateVimModeIndicator()
 {
     if (!m_vimModeLabel)
         return;
-    const QString label = m_editor->vimModeLabel();
+    const QString label = m_editor->vimStatusText();
+    const QString data = m_editor->vimStatusData();
+    const bool isError = (m_editor->vimMessageLevel() == 4); // FakeVim::Internal::MessageError
+
     if (label.isEmpty()) {
         m_vimModeLabel->hide();
     } else {
         m_vimModeLabel->setText(QStringLiteral(" %1 ").arg(label));
+        if (m_vimModeLabel->property("vimError").toBool() != isError) {
+            m_vimModeLabel->setProperty("vimError", isError);
+            m_vimModeLabel->style()->unpolish(m_vimModeLabel);
+            m_vimModeLabel->style()->polish(m_vimModeLabel);
+        }
         m_vimModeLabel->show();
+    }
+
+    if (m_vimStatusDataLabel) {
+        if (!m_editor->isVimEnabled() || data.isEmpty()) {
+            m_vimStatusDataLabel->hide();
+        } else {
+            m_vimStatusDataLabel->setText(QStringLiteral(" %1 ").arg(data));
+            m_vimStatusDataLabel->show();
+        }
     }
 }
 
@@ -1113,6 +1222,19 @@ void MainWindow::applyChromeTheme()
         "  background-color: %3;"
         "  color: %6;"
         "}"
+        "QToolButton#vimToggleBtn {"
+        "  font-family: Consolas, 'Cascadia Mono', monospace;"
+        "  font-weight: bold;"
+        "  font-size: 11px;"
+        "  padding: 3px 8px;"
+        "  border: 1px solid %4;"
+        "  border-radius: 3px;"
+        "}"
+        "QToolButton#vimToggleBtn:checked {"
+        "  background-color: %3;"
+        "  color: %8;"
+        "  border: 1px solid %8;"
+        "}"
         "QStatusBar {"
         "  background-color: %2;"
         "  color: %7;"
@@ -1125,6 +1247,14 @@ void MainWindow::applyChromeTheme()
         "  font-weight: bold;"
         "  font-family: Consolas, 'Cascadia Mono', monospace;"
         "  padding: 1px 8px;"
+        "}"
+        "QLabel#vimModeLabel[vimError=\"true\"] {"
+        "  color: #dc322f;"
+        "}"
+        "QLabel#vimStatusDataLabel {"
+        "  color: %5;"
+        "  font-family: Consolas, 'Cascadia Mono', monospace;"
+        "  padding: 1px 6px;"
         "}"
         "QSplitter::handle {"
         "  background-color: %4;"
@@ -1157,6 +1287,11 @@ void MainWindow::applyChromeTheme()
                 act->setIcon(tintedToolbarIcon(iconName, iconTint));
         }
     }
+    if (m_themeBtn) {
+        // Show sun icon when currently in dark/night mode (click -> Day), moon in light/day mode (click -> Night)
+        m_themeBtn->setIcon(dayNightToolbarIcon(isDark, iconTint));
+        m_themeBtn->setToolTip(tr("Toggle Day/Night Theme (%1)").arg(m_prefs->shortcutToggleDayNight()));
+    }
     if (m_layoutBtn) {
         const QString iconName = m_layoutBtn->property("iconName").toString();
         if (!iconName.isEmpty())
@@ -1181,7 +1316,7 @@ void MainWindow::updatePaneVisibility()
 {
     if (!m_editorVisible && !m_previewVisible) {
         if (m_centralStack->currentWidget() != m_easterEgg) {
-            m_easterEgg->prepareForShow(m_prefs->easterEggMascot());
+            m_easterEgg->prepareForShow();
         }
         m_centralStack->setCurrentWidget(m_easterEgg);
     } else {
@@ -1207,6 +1342,12 @@ void MainWindow::onToggleDayNight()
         ? tr("Night theme (%1)").arg(m_prefs->nightEditorTheme())
         : tr("Day theme (%1)").arg(m_prefs->dayEditorTheme());
     statusBar()->showMessage(tr("Switched to %1").arg(label), 3000);
+}
+
+void MainWindow::onToggleVimMode(bool enabled)
+{
+    if (m_prefs->editorVimMode() != enabled)
+        m_prefs->setEditorVimMode(enabled);
 }
 
 void MainWindow::onToggleEditor()
@@ -1322,7 +1463,7 @@ void MainWindow::saveWindowState()
 // ---------------------------------------------------------------------------
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (maybeSave()) {
+    if (m_forceClose || maybeSave()) {
         saveWindowState();
         event->accept();
     } else {

@@ -53,6 +53,41 @@ if(WINDOWN_USE_WEBVIEW2 AND WIN32)
 endif()
 
 # ---------------------------------------------------------------------------
+# FakeVim (vendored from https://github.com/hluk/FakeVim, GPL-3.0)
+# ---------------------------------------------------------------------------
+add_library(fakevim STATIC
+    third_party/fakevim/fakevimactions.cpp
+    third_party/fakevim/fakevimactions.h
+    third_party/fakevim/fakevimhandler.cpp
+    third_party/fakevim/fakevimhandler.h
+    third_party/fakevim/fakevimtr.h
+)
+target_compile_features(fakevim PUBLIC cxx_std_20)
+include(GenerateExportHeader)
+generate_export_header(fakevim
+    EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/fakevim_gen/private/fakevim_export.h"
+)
+target_include_directories(fakevim PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fakevim"
+    "${CMAKE_CURRENT_BINARY_DIR}/fakevim_gen"
+)
+target_compile_definitions(fakevim
+    PUBLIC
+        FAKEVIM_STANDALONE
+        FAKEVIM_STATIC_DEFINE
+    PRIVATE
+        QT_NO_CAST_TO_ASCII
+        QT_RESTRICTED_CAST_FROM_ASCII
+        UTILS_STATIC_LIBRARY
+)
+target_link_libraries(fakevim PUBLIC
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+)
+
+# ---------------------------------------------------------------------------
 # Sources
 # ---------------------------------------------------------------------------
 set(LGNREADER_SOURCES
@@ -92,6 +127,7 @@ target_link_libraries(LgnReaderLib PUBLIC
     Qt6::Widgets
     Qt6::Svg
     hoedown
+    fakevim
 )
 
 if(WINDOWN_USE_WEBVIEW2 AND WIN32)

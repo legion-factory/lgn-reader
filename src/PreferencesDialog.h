@@ -41,7 +41,6 @@ private:
     QComboBox *m_dayPreviewTheme = nullptr;
     QComboBox *m_nightEditorTheme = nullptr;
     QComboBox *m_nightPreviewTheme = nullptr;
-    QComboBox *m_easterEggMascot = nullptr;
     bool m_syncingThemes = false;
     QSpinBox *m_horizontalInset;
     QSpinBox *m_verticalInset;

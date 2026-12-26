@@ -201,8 +201,6 @@ public:
 
     // -- Easter Egg --
     /// "auto" (~45% chance), "always", or "never"
-    QString easterEggMascot() const;
-    void setEasterEggMascot(const QString &mode);
 
     // -- Shortcuts (Vim-safe defaults) --
     QString shortcutToggleEditor() const;
