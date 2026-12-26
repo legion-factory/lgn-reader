@@ -37,3 +37,8 @@ legion@lgn-reader:~$ status
 ### Menu bar, toolbar, and status bar inherit active theme (`v0.2.0`)
 - Requested by Andrei (2026-12-26): the top menu bar (`File Edit Format View Help`), formatting toolbar, and bottom status bar currently stay dark gray and visually clash with themed editor/preview/easter-egg surfaces (e.g. Solarized Dark).
 - Goal: style the main window chrome (menu bar, toolbar, status bar, splitter) dynamically from the active editor color scheme's background/foreground/border tokens so the entire window looks cohesive in both dark and light themes.
+
+### Approved Easter-Egg Mascot Design (`v0.2.0`)
+- Approved by Andrei (2026-12-26): monochrome technical blueprint line-art robo-octopus climbing out of the bottom-right corner of the centered terminal card (gripping the lower-right border, holding a RAM stick, precision electronic probe, and connector plug — keeping the left text area completely unobstructed).
+- Implementation notes: clean single-color SVG that dynamically inherits the active theme's muted accent/foreground color at low opacity, and appears occasionally (e.g. ~30% chance or periodic trigger) alongside the terminal easter egg so it feels like a genuine surprise.
+- Reference mockups saved in `docs/design/easter-egg-octopus-mockup.jpg` and `docs/design/easter-egg-octopus-blueprint.jpg`.
