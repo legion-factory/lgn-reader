@@ -33,3 +33,7 @@ legion@lgn-reader:~$ status
 ## Bugs
 
 - Windows taskbar icon mismatch: the window title bar shows the custom `LgnReader` icon, while the Windows taskbar shows a generic document icon. Next step: verify that the Windows `.rc` icon resource (`IDI_ICON1 ICON ...`) is compiled and linked into `LgnReader.exe` under the MSVC CMake build, and make sure `install.ps1` sets `IconLocation` on `LgnReader.lnk` explicitly.
+
+### Menu bar, toolbar, and status bar inherit active theme (`v0.2.0`)
+- Requested by Andrei (2026-12-26): the top menu bar (`File Edit Format View Help`), formatting toolbar, and bottom status bar currently stay dark gray and visually clash with themed editor/preview/easter-egg surfaces (e.g. Solarized Dark).
+- Goal: style the main window chrome (menu bar, toolbar, status bar, splitter) dynamically from the active editor color scheme's background/foreground/border tokens so the entire window looks cohesive in both dark and light themes.
