@@ -29,3 +29,7 @@ legion@lgn-reader:~$ status
 ## Size optimization
 
 - Evaluate a Windows WebView2 build (`-DWINDOWN_USE_WEBVIEW2=ON`) as a lightweight (~15–20 MB) alternative to bundled QtWebEngine.
+
+## Bugs
+
+- Windows taskbar icon mismatch: the window title bar shows the custom `LgnReader` icon, while the Windows taskbar shows a generic document icon. Next step: verify that the Windows `.rc` icon resource (`IDI_ICON1 ICON ...`) is compiled and linked into `LgnReader.exe` under the MSVC CMake build, and make sure `install.ps1` sets `IconLocation` on `LgnReader.lnk` explicitly.
