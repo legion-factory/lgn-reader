@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Subtle blueprint construction guides -->
+  <g stroke-width="0.6" stroke-dasharray="3 4" opacity="0.45">
+    <line x1="224" y1="145" x2="224" y2="296"/>
+    <line x1="150" y1="214" x2="310" y2="214"/>
+    <circle cx="224" cy="214" r="64"/>
+  </g>
+
+  <!-- ===== LOWER-LEFT HOOK TENTACLE (gripping bottom border) ===== -->
+  <g stroke-width="1.5">
+    <!-- Hook C-claw wrapping bottom border at x=76, y=264 -->
+    <path d="M 102 260 C 98 242, 74 236, 60 248 C 46 260, 48 282, 64 290 C 78 296, 94 288, 96 276"/>
+    <path d="M 92 260 C 89 249, 75 245, 66 253 C 57 261, 59 275, 69 281 C 78 286, 88 280, 90 273" stroke-width="1.1"/>
+    <!-- Hinge + link from lower-left hook to head -->
+    <circle cx="156" cy="252" r="9"/>
+    <circle cx="156" cy="252" r="4.5" stroke-width="1.1"/>
+    <path d="M 100 256 L 147 248 M 102 266 L 148 258"/>
+    <path d="M 164 247 L 176 242 M 164 257 L 180 252"/>
+  </g>
+
+  <!-- ===== LOWER-RIGHT HOOK TENTACLE & CORNER WRAP ===== -->
+  <g stroke-width="1.5">
+    <!-- Inner right hook on bottom border -->
+    <path d="M 272 252 C 286 244, 304 244, 314 254 C 324 264, 322 282, 308 289 C 296 294, 282 288, 280 276"/>
+    <path d="M 276 258 C 288 252, 300 252, 307 259 C 314 266, 312 278, 303 282 C 295 286, 287 282, 286 275" stroke-width="1.1"/>
+    <!-- Outer corner hook wrapping bottom-right frame corner -->
+    <path d="M 316 238 C 334 236, 350 250, 350 268 C 350 286, 334 296, 318 292"/>
+    <path d="M 318 246 C 330 245, 341 255, 341 268 C 341 280, 330 287, 320 285" stroke-width="1.1"/>
+    <!-- Small clamp tab on right edge -->
+    <path d="M 314 232 L 328 232 L 330 242 L 316 242 Z" stroke-width="1.2"/>
+  </g>
+
+  <!-- ===== UPPER-LEFT ARM + CONNECTOR PLUG ===== -->
+  <g stroke-width="1.5">
+    <!-- Lower segment from head left-bottom to elbow joint -->
+    <path d="M 171 232 L 118 214 L 113 224 L 166 244 Z"/>
+    <line x1="126" y1="221" x2="158" y2="233" stroke-width="1.0"/>
+    <!-- Elbow joint -->
+    <circle cx="112" cy="218" r="10"/>
+    <circle cx="112" cy="218" r="5" stroke-width="1.1"/>
+    <circle cx="112" cy="218" r="1.5" fill="currentColor"/>
+    <!-- Upper segment from elbow to wrist -->
+    <path d="M 104 210 L 80 176 L 89 169 L 114 203 Z"/>
+    <line x1="90" y1="181" x2="104" y2="200" stroke-width="1.0"/>
+    <!-- Wrist joint -->
+    <circle cx="82" cy="168" r="7"/>
+    <circle cx="82" cy="168" r="3" stroke-width="1.0"/>
+    <!-- Dual pincer claw gripping connector plug -->
+    <path d="M 75 166 C 60 156, 56 138, 68 124 L 74 128 C 66 139, 69 152, 79 159"/>
+    <path d="M 88 164 C 98 156, 102 142, 95 130 L 89 133 C 94 142, 91 151, 84 157"/>
+    <!-- Connector plug (2-prong / power-data plug) -->
+    <g transform="translate(82 134) rotate(-42)">
+      <rect x="-13" y="-10" width="24" height="20" rx="3" stroke-width="1.5"/>
+      <line x1="-5" y1="-10" x2="-5" y2="10" stroke-width="1.0"/>
+      <line x1="0" y1="-5" x2="0" y2="5" stroke-width="1.0"/>
+      <!-- Two prongs -->
+      <rect x="11" y="-7" width="11" height="4" rx="1" stroke-width="1.3"/>
+      <rect x="11" y="3" width="11" height="4" rx="1" stroke-width="1.3"/>
+      <!-- Strain relief tail -->
+      <path d="M -13 -4 L -19 -3 L -19 3 L -13 4" stroke-width="1.1"/>
+    </g>
+  </g>
+
+  <!-- ===== UPPER-MIDDLE ARM + PRECISION ELECTRONIC PROBE ===== -->
+  <g stroke-width="1.5">
+    <!-- Base collar on head upper-left -->
+    <path d="M 184 166 L 154 124 L 165 117 L 195 159 Z"/>
+    <line x1="166" y1="128" x2="184" y2="154" stroke-width="1.0"/>
+    <!-- Mid elbow joint -->
+    <circle cx="156" cy="117" r="10"/>
+    <circle cx="156" cy="117" r="5" stroke-width="1.1"/>
+    <circle cx="156" cy="117" r="1.5" fill="currentColor"/>
+    <!-- Forearm going straight up -->
+    <path d="M 150 107 L 150 74 L 162 74 L 162 107 Z"/>
+    <line x1="156" y1="80" x2="156" y2="101" stroke-width="1.0"/>
+    <!-- Wrist joint -->
+    <circle cx="156" cy="68" r="7"/>
+    <circle cx="156" cy="68" r="3" stroke-width="1.0"/>
+    <!-- Curved manipulator claw gripping probe -->
+    <path d="M 149 65 C 144 48, 154 34, 169 36 C 180 38, 186 48, 182 58 L 176 55 C 178 49, 174 43, 168 42 C 158 41, 152 50, 156 62"/>
+    <path d="M 163 65 C 172 62, 179 65, 183 72 L 177 75 C 174 70, 169 68, 163 70"/>
+    <!-- Precision electronic probe (angled ~38 deg) -->
+    <g transform="translate(166 56) rotate(38)">
+      <!-- Main cylindrical body -->
+      <rect x="-46" y="-4" width="90" height="8" rx="2" stroke-width="1.4"/>
+      <line x1="-22" y1="-4" x2="-22" y2="4" stroke-width="1.0"/>
+      <line x1="-16" y1="-4" x2="-16" y2="4" stroke-width="1.0"/>
+      <line x1="20" y1="-4" x2="20" y2="4" stroke-width="1.0"/>
+      <!-- Upper-left needle tip -->
+      <path d="M -46 -3 L -62 0 L -46 3" stroke-width="1.3"/>
+      <line x1="-62" y1="0" x2="-74" y2="0" stroke-width="1.1"/>
+      <!-- Lower-right probe needle tip -->
+      <path d="M 44 -2.5 L 56 0 L 44 2.5" stroke-width="1.3"/>
+      <line x1="56" y1="0" x2="68" y2="0" stroke-width="1.1"/>
+    </g>
+  </g>
+
+  <!-- ===== UPPER-RIGHT ARM + RAM MODULE ===== -->
+  <g stroke-width="1.5">
+    <!-- Base segment from head upper-right to elbow -->
+    <path d="M 268 172 L 298 140 L 307 149 L 277 181 Z"/>
+    <line x1="278" y1="170" x2="296" y2="151" stroke-width="1.0"/>
+    <!-- Elbow joint -->
+    <circle cx="306" cy="141" r="10"/>
+    <circle cx="306" cy="141" r="5" stroke-width="1.1"/>
+    <circle cx="306" cy="141" r="1.5" fill="currentColor"/>
+    <!-- Vertical forearm -->
+    <path d="M 300 131 L 298 92 L 310 92 L 312 131 Z"/>
+    <line x1="305" y1="98" x2="306" y2="124" stroke-width="1.0"/>
+    <!-- Flexible conduit cable curving outside right arm -->
+    <path d="M 314 146 C 334 132, 336 92, 314 78" stroke-width="1.2"/>
+    <path d="M 312 150 C 338 136, 342 88, 316 72" stroke-width="0.9" opacity="0.75"/>
+    <!-- Wrist joint -->
+    <circle cx="304" cy="86" r="7"/>
+    <circle cx="304" cy="86" r="3" stroke-width="1.0"/>
+    <!-- Claw gripping right edge of RAM stick -->
+    <path d="M 302 79 C 304 62, 294 52, 279 54 L 281 60 C 291 59, 297 66, 296 78"/>
+    <path d="M 297 87 C 288 89, 281 86, 277 80 L 282 76 C 285 81, 290 82, 296 81"/>
+    <!-- RAM Module (3 memory chips + pin edge) -->
+    <g transform="translate(256 64) rotate(14)">
+      <rect x="-32" y="-13" width="58" height="26" rx="1.5" stroke-width="1.5"/>
+      <!-- Three IC chips -->
+      <rect x="-25" y="-8" width="12" height="14" rx="1" stroke-width="1.2"/>
+      <rect x="-9"  y="-8" width="12" height="14" rx="1" stroke-width="1.2"/>
+      <rect x="7"   y="-8" width="12" height="14" rx="1" stroke-width="1.2"/>
+      <!-- Pin header edge along bottom -->
+      <line x1="-29" y1="9" x2="23" y2="9" stroke-width="1.0"/>
+      <line x1="-26" y1="9" x2="-26" y2="13" stroke-width="1.0"/>
+      <line x1="-22" y1="9" x2="-22" y2="13" stroke-width="1.0"/>
+      <line x1="-18" y1="9" x2="-18" y2="13" stroke-width="1.0"/>
+      <line x1="-14" y1="9" x2="-14" y2="13" stroke-width="1.0"/>
+      <line x1="-10" y1="9" x2="-10" y2="13" stroke-width="1.0"/>
+      <line x1="-2"  y1="9" x2="-2"  y2="13" stroke-width="1.0"/>
+      <line x1="2"   y1="9" x2="2"   y2="13" stroke-width="1.0"/>
+      <line x1="6"   y1="9" x2="6"   y2="13" stroke-width="1.0"/>
+      <line x1="10"  y1="9" x2="10"  y2="13" stroke-width="1.0"/>
+      <line x1="14"  y1="9" x2="14"  y2="13" stroke-width="1.0"/>
+      <line x1="18"  y1="9" x2="18"  y2="13" stroke-width="1.0"/>
+      <!-- Notch -->
+      <path d="M -7 13 L -7 10 L -5 10 L -5 13" stroke-width="1.0"/>
+    </g>
+  </g>
+
+  <!-- ===== SPHERICAL DRONE HEAD (main dome) ===== -->
+  <g stroke-width="1.8">
+    <!-- Outer spherical shell (clipped cleanly at bottom border y=264) -->
+    <path d="M 183 264 A 56 56 0 1 1 265 264"/>
+    <!-- Inner double-line panel rim -->
+    <path d="M 192 264 A 49 49 0 1 1 256 264" stroke-width="1.0" opacity="0.8"/>
+    <!-- Curved visor seam across upper dome -->
+    <path d="M 169 208 C 198 212, 240 202, 272 182" stroke-width="1.4"/>
+    <path d="M 171 213 C 200 217, 242 207, 274 187" stroke-width="0.9" opacity="0.7"/>
+    <!-- Large left optical lens -->
+    <circle cx="206" cy="233" r="14" stroke-width="1.6"/>
+    <circle cx="206" cy="233" r="10" stroke-width="0.9" opacity="0.75"/>
+    <path d="M 201 227 A 7 7 0 0 1 211 227" stroke-width="0.9" opacity="0.6"/>
+    <!-- Smaller lower-right optical sensor -->
+    <circle cx="232" cy="246" r="7.5" stroke-width="1.5"/>
+    <circle cx="232" cy="246" r="4" stroke-width="0.9" opacity="0.75"/>
+    <!-- Bottom rim collar sitting on terminal edge -->
+    <line x1="176" y1="264" x2="274" y2="264" stroke-width="1.5"/>
+  </g>
+</svg>

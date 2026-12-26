@@ -18,10 +18,10 @@ public:
 
     /// Open the dialog and optionally populate with selected text.
     void showWithSelection();
-
-private:
     void findNext();
     void findPrevious();
+
+private:
     void replaceCurrent();
     void replaceAll();
     void updateButtons();

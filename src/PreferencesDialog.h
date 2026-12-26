@@ -37,6 +37,11 @@ private:
     QComboBox *m_editorTheme;
     QComboBox *m_editorPreviewTheme = nullptr;
     QCheckBox *m_pairThemes = nullptr;
+    QComboBox *m_dayEditorTheme = nullptr;
+    QComboBox *m_dayPreviewTheme = nullptr;
+    QComboBox *m_nightEditorTheme = nullptr;
+    QComboBox *m_nightPreviewTheme = nullptr;
+    QComboBox *m_easterEggMascot = nullptr;
     bool m_syncingThemes = false;
     QSpinBox *m_horizontalInset;
     QSpinBox *m_verticalInset;
@@ -51,6 +56,7 @@ private:
     QCheckBox *m_convertTabs;
     QCheckBox *m_ensureNewline;
     QCheckBox *m_autoReload;
+    QCheckBox *m_vimMode = nullptr;
 
     // Markdown tab
     QCheckBox *m_extTables;
@@ -84,4 +90,5 @@ private:
     QKeySequenceEdit *m_keyCopyForAi;
     QKeySequenceEdit *m_keyShowShortcuts;
     QKeySequenceEdit *m_keyToggleMinimalUi;
+    QKeySequenceEdit *m_keyToggleDayNight = nullptr;
 };

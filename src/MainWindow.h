@@ -17,6 +17,7 @@ class QLabel;
 class QSplitter;
 class QStackedWidget;
 class QToolBar;
+class QToolButton;
 
 /// Main application window with split-pane editor, preview, and cyberpunk easter egg.
 class MainWindow : public QMainWindow
@@ -32,6 +33,7 @@ public:
     void goToLine(int line);
     void setMinimalUi(bool minimal);
     void applyLaunchMinimal(bool minimal);
+    void applyLaunchTheme(LaunchTheme theme);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -46,6 +48,9 @@ private:
     void createStatusBar();
     void applyShortcuts();
     void applyMinimalUi();
+    void applyChromeTheme();
+    void updateVimModeIndicator();
+    void updateStatusBarVisibility();
     void registerWindowShortcut(QAction *action);
     void updatePaneVisibility();
     void restoreWindowState();
@@ -68,6 +73,7 @@ private:
     void onToggleEditor();
     void onTogglePreview();
     void onToggleMinimalUi();
+    void onToggleDayNight();
     void onEditorScrollChanged();
     void onPreviewScrollChanged(qreal fraction);
     void onCheckboxToggled(int index);
@@ -87,8 +93,10 @@ private:
     EasterEggWidget *m_easterEgg;
     QStackedWidget *m_centralStack;
     QLabel *m_wordCountLabel;
+    QLabel *m_vimModeLabel = nullptr;
     QLabel *m_minimalHint = nullptr;
     QToolBar *m_toolbar = nullptr;
+    QToolButton *m_layoutBtn = nullptr;
     FindReplaceDialog *m_findReplace = nullptr;
 
     // Actions with customizable shortcuts
@@ -97,6 +105,7 @@ private:
     QAction *m_actCopyForAi = nullptr;
     QAction *m_actShowShortcuts = nullptr;
     QAction *m_actToggleMinimalUi = nullptr;
+    QAction *m_actToggleDayNight = nullptr;
     QAction *m_actNew = nullptr;
     QAction *m_actOpen = nullptr;
     QAction *m_actSave = nullptr;

@@ -90,6 +90,9 @@ public:
     bool editorAutoReload() const;
     void setEditorAutoReload(bool autoReload);
 
+    bool editorVimMode() const;
+    void setEditorVimMode(bool enabled);
+
     // -- Markdown extensions --
     bool extensionTables() const;
     void setExtensionTables(bool on);
@@ -177,6 +180,30 @@ public:
     bool windowMinimalUi() const;
     void setWindowMinimalUi(bool minimal);
 
+    // -- Day / Night theme pairs --
+    QString dayEditorTheme() const;
+    void setDayEditorTheme(const QString &name);
+
+    QString dayPreviewTheme() const;
+    void setDayPreviewTheme(const QString &name);
+
+    QString nightEditorTheme() const;
+    void setNightEditorTheme(const QString &name);
+
+    QString nightPreviewTheme() const;
+    void setNightPreviewTheme(const QString &name);
+
+    bool isNightThemeActive() const;
+    void applyDayTheme();
+    void applyNightTheme();
+    /// Toggle between configured Day and Night theme pairs. Returns true if switched to Night.
+    bool toggleDayNightTheme();
+
+    // -- Easter Egg --
+    /// "auto" (~45% chance), "always", or "never"
+    QString easterEggMascot() const;
+    void setEasterEggMascot(const QString &mode);
+
     // -- Shortcuts (Vim-safe defaults) --
     QString shortcutToggleEditor() const;
     void setShortcutToggleEditor(const QString &seq);
@@ -192,6 +219,9 @@ public:
 
     QString shortcutToggleMinimalUi() const;
     void setShortcutToggleMinimalUi(const QString &seq);
+
+    QString shortcutToggleDayNight() const;
+    void setShortcutToggleDayNight(const QString &seq);
 
     void resetShortcutsToDefaults();
 

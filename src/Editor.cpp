@@ -31,6 +31,7 @@ Editor::Editor(Preferences *prefs, QWidget *parent)
 
 void Editor::applyTheme(const EditorTheme &theme)
 {
+    m_currentTheme = theme;
     m_highlighter->setTheme(theme);
 
     // Apply the stylesheet BEFORE the palette.
@@ -88,6 +89,7 @@ void Editor::applyPreferences()
         themePath = QStringLiteral(":/themes/%1.style").arg(m_prefs->editorStyleName());
     EditorTheme theme = EditorTheme::load(themePath);
     applyTheme(theme);
+    setVimEnabled(m_prefs->editorVimMode());
 }
 
 // ---------------------------------------------------------------------------
@@ -95,6 +97,9 @@ void Editor::applyPreferences()
 // ---------------------------------------------------------------------------
 void Editor::keyPressEvent(QKeyEvent *event)
 {
+    if (handleVimKeyPress(event))
+        return;
+
     // Tab / Shift+Tab for indent/unindent
     if (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab) {
         handleTab(event->modifiers() & Qt::ShiftModifier || event->key() == Qt::Key_Backtab);
@@ -417,4 +422,492 @@ int Editor::charCount() const
 void Editor::updateWordCount()
 {
     emit wordCountChanged(wordCount(), charCount());
+}
+
+
+// ---------------------------------------------------------------------------
+// Vim-lite mode
+// ---------------------------------------------------------------------------
+void Editor::setVimEnabled(bool enabled)
+{
+    if (enabled && m_vimMode == VimMode::Disabled) {
+        m_vimPendingKey = QChar();
+        setVimMode(VimMode::Normal);
+    } else if (!enabled && m_vimMode != VimMode::Disabled) {
+        m_vimPendingKey = QChar();
+        setVimMode(VimMode::Disabled);
+    } else {
+        updateVimCursorWidth();
+    }
+}
+
+void Editor::setVimMode(VimMode mode)
+{
+    if (m_vimMode == mode) {
+        updateVimCursorWidth();
+        return;
+    }
+    m_vimMode = mode;
+    m_vimPendingKey = QChar();
+    updateVimCursorWidth();
+    emit vimModeChanged(m_vimMode);
+}
+
+void Editor::updateVimCursorWidth()
+{
+    if (m_vimMode == VimMode::Normal ||
+        m_vimMode == VimMode::Visual ||
+        m_vimMode == VimMode::VisualLine) {
+        int w = fontMetrics().horizontalAdvance(QLatin1Char('M'));
+        setCursorWidth(qMax(8, w));
+    } else {
+        setCursorWidth(1);
+    }
+}
+
+QString Editor::vimModeLabel() const
+{
+    switch (m_vimMode) {
+    case VimMode::Normal:     return QStringLiteral("-- NORMAL --");
+    case VimMode::Insert:     return QStringLiteral("-- INSERT --");
+    case VimMode::Visual:     return QStringLiteral("-- VISUAL --");
+    case VimMode::VisualLine: return QStringLiteral("-- VISUAL LINE --");
+    case VimMode::Disabled:
+    default:                  return QString();
+    }
+}
+
+int Editor::visibleLineCount() const
+{
+    int lh = fontMetrics().lineSpacing();
+    if (lh <= 0 || !viewport())
+        return 20;
+    return qMax(2, viewport()->height() / lh);
+}
+
+void Editor::updateVisualSelection(int targetPos)
+{
+    QTextCursor cur = textCursor();
+    if (m_vimMode == VimMode::VisualLine) {
+        QTextBlock b1 = document()->findBlock(m_vimVisualAnchor);
+        QTextBlock b2 = document()->findBlock(targetPos);
+        if (!b1.isValid() || !b2.isValid())
+            return;
+        if (b1.blockNumber() <= b2.blockNumber()) {
+            cur.setPosition(b1.position());
+            cur.setPosition(b2.position() + b2.text().length(), QTextCursor::KeepAnchor);
+        } else {
+            cur.setPosition(b1.position() + b1.text().length());
+            cur.setPosition(b2.position(), QTextCursor::KeepAnchor);
+        }
+    } else {
+        cur.setPosition(m_vimVisualAnchor);
+        cur.setPosition(targetPos, QTextCursor::KeepAnchor);
+    }
+    setTextCursor(cur);
+}
+
+void Editor::vimDeleteCurrentLine()
+{
+    QTextCursor cur = textCursor();
+    QTextBlock blk = cur.block();
+    m_vimRegister = blk.text();
+    m_vimRegisterLinewise = true;
+
+    cur.beginEditBlock();
+    cur.movePosition(QTextCursor::StartOfBlock);
+    if (blk.next().isValid()) {
+        cur.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
+    } else if (blk.previous().isValid()) {
+        cur.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+        cur.removeSelectedText();
+        cur.deletePreviousChar(); // remove preceding newline
+        cur.movePosition(QTextCursor::StartOfBlock);
+        cur.endEditBlock();
+        setTextCursor(cur);
+        return;
+    } else {
+        cur.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+    }
+    cur.removeSelectedText();
+    cur.endEditBlock();
+    setTextCursor(cur);
+}
+
+void Editor::vimYankCurrentLine()
+{
+    m_vimRegister = textCursor().block().text();
+    m_vimRegisterLinewise = true;
+}
+
+void Editor::vimPaste(bool before)
+{
+    if (m_vimRegister.isEmpty() && !m_vimRegisterLinewise)
+        return;
+
+    QTextCursor cur = textCursor();
+    cur.beginEditBlock();
+    if (m_vimRegisterLinewise) {
+        if (before) {
+            cur.movePosition(QTextCursor::StartOfBlock);
+            int insertStart = cur.position();
+            cur.insertText(m_vimRegister + QLatin1Char('\n'));
+            cur.setPosition(insertStart);
+        } else {
+            cur.movePosition(QTextCursor::EndOfBlock);
+            cur.insertText(QLatin1Char('\n') + m_vimRegister);
+            cur.movePosition(QTextCursor::StartOfBlock);
+        }
+    } else {
+        if (!before && !cur.atBlockEnd())
+            cur.movePosition(QTextCursor::Right);
+        cur.insertText(m_vimRegister);
+    }
+    cur.endEditBlock();
+    setTextCursor(cur);
+}
+
+bool Editor::applyVimMotion(QKeyEvent *event, QTextCursor &cur, QTextCursor::MoveMode moveMode)
+{
+    const Qt::KeyboardModifiers mods = event->modifiers();
+    const int key = event->key();
+    const QString txt = event->text();
+
+    // Ctrl+D / Ctrl+U (half-page down/up)
+    if (mods == Qt::ControlModifier && (key == Qt::Key_D || key == Qt::Key_U)) {
+        int half = qMax(1, visibleLineCount() / 2);
+        auto op = (key == Qt::Key_D) ? QTextCursor::Down : QTextCursor::Up;
+        cur.movePosition(op, moveMode, half);
+        return true;
+    }
+
+    if (mods & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+        return false;
+
+    if (txt == QStringLiteral("h") || key == Qt::Key_Left) {
+        if (!cur.atBlockStart())
+            cur.movePosition(QTextCursor::Left, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("l") || key == Qt::Key_Right) {
+        if (!cur.atBlockEnd())
+            cur.movePosition(QTextCursor::Right, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("j") || key == Qt::Key_Down) {
+        cur.movePosition(QTextCursor::Down, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("k") || key == Qt::Key_Up) {
+        cur.movePosition(QTextCursor::Up, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("0") || key == Qt::Key_Home) {
+        cur.movePosition(QTextCursor::StartOfBlock, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("^")) {
+        cur.movePosition(QTextCursor::StartOfBlock, moveMode);
+        const QString line = cur.block().text();
+        int idx = 0;
+        while (idx < line.size() && line.at(idx).isSpace())
+            ++idx;
+        cur.setPosition(cur.block().position() + idx, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("$") || key == Qt::Key_End) {
+        cur.movePosition(QTextCursor::EndOfBlock, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("w")) {
+        cur.movePosition(QTextCursor::NextWord, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("b")) {
+        cur.movePosition(QTextCursor::PreviousWord, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("e")) {
+        // Advance past current char if already at end of a word, then jump to word end
+        if (!cur.atEnd())
+            cur.movePosition(QTextCursor::Right, moveMode);
+        while (!cur.atEnd() && document()->characterAt(cur.position()).isSpace())
+            cur.movePosition(QTextCursor::Right, moveMode);
+        cur.movePosition(QTextCursor::EndOfWord, moveMode);
+        return true;
+    }
+    if (txt == QStringLiteral("G")) {
+        cur.movePosition(QTextCursor::End, moveMode);
+        cur.movePosition(QTextCursor::StartOfBlock, moveMode);
+        return true;
+    }
+    return false;
+}
+
+bool Editor::handleVimKeyPress(QKeyEvent *event)
+{
+    if (m_vimMode == VimMode::Disabled)
+        return false;
+
+    const int key = event->key();
+    const Qt::KeyboardModifiers mods = event->modifiers();
+    const QString txt = event->text();
+
+    // Insert mode: only Esc returns to Normal; all other keys behave normally.
+    if (m_vimMode == VimMode::Insert) {
+        if (key == Qt::Key_Escape) {
+            QTextCursor cur = textCursor();
+            if (!cur.atBlockStart()) {
+                cur.movePosition(QTextCursor::Left);
+                setTextCursor(cur);
+            }
+            setVimMode(VimMode::Normal);
+            return true;
+        }
+        return false;
+    }
+
+    // Visual / VisualLine mode
+    if (m_vimMode == VimMode::Visual || m_vimMode == VimMode::VisualLine) {
+        if (key == Qt::Key_Escape ||
+            (m_vimMode == VimMode::Visual && txt == QStringLiteral("v")) ||
+            (m_vimMode == VimMode::VisualLine && txt == QStringLiteral("V"))) {
+            QTextCursor cur = textCursor();
+            cur.clearSelection();
+            setTextCursor(cur);
+            setVimMode(VimMode::Normal);
+            return true;
+        }
+
+        // Pending 'g' -> 'gg' in Visual mode
+        if (m_vimPendingKey == QLatin1Char('g')) {
+            m_vimPendingKey = QChar();
+            if (txt == QStringLiteral("g")) {
+                updateVisualSelection(0);
+                return true;
+            }
+        }
+        if (txt == QStringLiteral("g") && !(mods & (Qt::ControlModifier | Qt::AltModifier))) {
+            m_vimPendingKey = QLatin1Char('g');
+            return true;
+        }
+
+        // Yank or Delete selection
+        if ((txt == QStringLiteral("y") || txt == QStringLiteral("d") || txt == QStringLiteral("x")) &&
+            !(mods & (Qt::ControlModifier | Qt::AltModifier))) {
+            QTextCursor cur = textCursor();
+            const bool isLine = (m_vimMode == VimMode::VisualLine);
+            m_vimRegister = cur.selectedText();
+            // QTextCursor::selectedText() uses U+2029 for paragraph separators
+            m_vimRegister.replace(QChar(0x2029), QLatin1Char('\n'));
+            m_vimRegisterLinewise = isLine;
+
+            if (txt == QStringLiteral("d") || txt == QStringLiteral("x")) {
+                cur.beginEditBlock();
+                if (isLine) {
+                    int endPos = cur.selectionEnd();
+                    int startPos = cur.selectionStart();
+                    cur.setPosition(startPos);
+                    cur.setPosition(endPos, QTextCursor::KeepAnchor);
+                    cur.removeSelectedText();
+                    // Clean up the leftover newline if present
+                    if (!cur.atEnd() && document()->characterAt(cur.position()) == QChar(0x2029)) {
+                        cur.deleteChar();
+                    } else if (cur.position() > 0 && document()->characterAt(cur.position() - 1) == QChar(0x2029)) {
+                        cur.deletePreviousChar();
+                        cur.movePosition(QTextCursor::StartOfBlock);
+                    }
+                } else {
+                    cur.removeSelectedText();
+                }
+                cur.endEditBlock();
+            } else {
+                cur.clearSelection();
+            }
+            setTextCursor(cur);
+            setVimMode(VimMode::Normal);
+            return true;
+        }
+
+        // Motions extend selection
+        QTextCursor probe = textCursor();
+        if (applyVimMotion(event, probe, QTextCursor::MoveAnchor)) {
+            updateVisualSelection(probe.position());
+            return true;
+        }
+
+        // Allow app shortcuts (Ctrl+S, Ctrl+Shift+*, etc.) to pass through
+        if (mods & (Qt::ControlModifier | Qt::AltModifier))
+            return false;
+        return true;
+    }
+
+    // Normal mode
+    if (key == Qt::Key_Escape) {
+        m_vimPendingKey = QChar();
+        QTextCursor cur = textCursor();
+        if (cur.hasSelection()) {
+            cur.clearSelection();
+            setTextCursor(cur);
+        }
+        return true;
+    }
+
+    // Ctrl+R -> Redo
+    if (mods == Qt::ControlModifier && key == Qt::Key_R) {
+        m_vimPendingKey = QChar();
+        redo();
+        return true;
+    }
+
+    // Motions (includes Ctrl+D / Ctrl+U)
+    if (m_vimPendingKey.isNull()) {
+        QTextCursor cur = textCursor();
+        if (applyVimMotion(event, cur, QTextCursor::MoveAnchor)) {
+            setTextCursor(cur);
+            return true;
+        }
+    }
+
+    // Let other Ctrl/Alt shortcuts (Ctrl+S, Ctrl+Shift+E, Ctrl+Shift+T, Ctrl+,, F1, etc.) through
+    if (mods & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+        return false;
+
+    // Two-key sequences: gg, dd, yy
+    if (!m_vimPendingKey.isNull()) {
+        const QChar first = m_vimPendingKey;
+        m_vimPendingKey = QChar();
+        if (first == QLatin1Char('g') && txt == QStringLiteral("g")) {
+            QTextCursor cur = textCursor();
+            cur.movePosition(QTextCursor::Start);
+            setTextCursor(cur);
+            return true;
+        }
+        if (first == QLatin1Char('d') && txt == QStringLiteral("d")) {
+            vimDeleteCurrentLine();
+            return true;
+        }
+        if (first == QLatin1Char('y') && txt == QStringLiteral("y")) {
+            vimYankCurrentLine();
+            return true;
+        }
+        return true;
+    }
+
+    if (txt == QStringLiteral("g") || txt == QStringLiteral("d") || txt == QStringLiteral("y")) {
+        m_vimPendingKey = txt.at(0);
+        return true;
+    }
+
+    // Insert transitions
+    if (txt == QStringLiteral("i")) {
+        setVimMode(VimMode::Insert);
+        return true;
+    }
+    if (txt == QStringLiteral("a")) {
+        QTextCursor cur = textCursor();
+        if (!cur.atBlockEnd()) {
+            cur.movePosition(QTextCursor::Right);
+            setTextCursor(cur);
+        }
+        setVimMode(VimMode::Insert);
+        return true;
+    }
+    if (txt == QStringLiteral("I")) {
+        QTextCursor cur = textCursor();
+        cur.movePosition(QTextCursor::StartOfBlock);
+        const QString line = cur.block().text();
+        int idx = 0;
+        while (idx < line.size() && line.at(idx).isSpace())
+            ++idx;
+        cur.setPosition(cur.block().position() + idx);
+        setTextCursor(cur);
+        setVimMode(VimMode::Insert);
+        return true;
+    }
+    if (txt == QStringLiteral("A")) {
+        QTextCursor cur = textCursor();
+        cur.movePosition(QTextCursor::EndOfBlock);
+        setTextCursor(cur);
+        setVimMode(VimMode::Insert);
+        return true;
+    }
+    if (txt == QStringLiteral("o")) {
+        QTextCursor cur = textCursor();
+        cur.movePosition(QTextCursor::EndOfBlock);
+        cur.insertText(QStringLiteral("\n"));
+        setTextCursor(cur);
+        setVimMode(VimMode::Insert);
+        return true;
+    }
+    if (txt == QStringLiteral("O")) {
+        QTextCursor cur = textCursor();
+        cur.movePosition(QTextCursor::StartOfBlock);
+        int pos = cur.position();
+        cur.insertText(QStringLiteral("\n"));
+        cur.setPosition(pos);
+        setTextCursor(cur);
+        setVimMode(VimMode::Insert);
+        return true;
+    }
+
+    // Single-key edits & undo/paste
+    if (txt == QStringLiteral("x")) {
+        QTextCursor cur = textCursor();
+        if (!cur.atBlockEnd()) {
+            cur.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor);
+            m_vimRegister = cur.selectedText();
+            m_vimRegisterLinewise = false;
+            cur.removeSelectedText();
+            setTextCursor(cur);
+        }
+        return true;
+    }
+    if (txt == QStringLiteral("p")) {
+        vimPaste(false);
+        return true;
+    }
+    if (txt == QStringLiteral("P")) {
+        vimPaste(true);
+        return true;
+    }
+    if (txt == QStringLiteral("u")) {
+        undo();
+        return true;
+    }
+
+    // Visual transitions
+    if (txt == QStringLiteral("v")) {
+        m_vimVisualAnchor = textCursor().position();
+        setVimMode(VimMode::Visual);
+        return true;
+    }
+    if (txt == QStringLiteral("V")) {
+        m_vimVisualAnchor = textCursor().position();
+        setVimMode(VimMode::VisualLine);
+        updateVisualSelection(m_vimVisualAnchor);
+        return true;
+    }
+
+    // Search
+    if (txt == QStringLiteral("/")) {
+        emit vimSearchRequested();
+        return true;
+    }
+    if (txt == QStringLiteral("n")) {
+        emit vimSearchNextRequested();
+        return true;
+    }
+    if (txt == QStringLiteral("N")) {
+        emit vimSearchPrevRequested();
+        return true;
+    }
+
+    // Swallow printable characters in Normal mode so they don't edit text
+    if (!txt.isEmpty() || key == Qt::Key_Backspace || key == Qt::Key_Delete ||
+        key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Tab) {
+        return true;
+    }
+
+    return false;
 }

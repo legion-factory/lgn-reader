@@ -10,6 +10,12 @@ enum class LaunchMode {
     PreviewOnly
 };
 
+enum class LaunchTheme {
+    Saved,
+    Day,
+    Night
+};
+
 struct FileTarget {
     QString path;
     int line = 0;
@@ -19,6 +25,7 @@ struct CliOptions {
     QString filePath;
     int line = 0;
     LaunchMode mode = LaunchMode::Saved;
+    LaunchTheme theme = LaunchTheme::Saved;
     bool checkConfig = false;
     bool minimal = false;
     bool showHelp = false;

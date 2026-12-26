@@ -215,6 +215,59 @@ TEST(RendererTest, SolarizedDarkCssIsInjected) {
     EXPECT_TRUE(html.contains("002b36")) << html.left(500).toStdString();
 }
 
+
+TEST(CliTest, ParseArgsThemeDayAndNight) {
+    CliOptions day = Cli::parseArgs({"LgnReader.exe", "--theme", "day", "doc.md"});
+    EXPECT_TRUE(day.errorMessage.isEmpty());
+    EXPECT_EQ(day.theme, LaunchTheme::Day);
+    EXPECT_EQ(day.filePath, "doc.md");
+
+    CliOptions night = Cli::parseArgs({"LgnReader.exe", "--theme", "NIGHT"});
+    EXPECT_TRUE(night.errorMessage.isEmpty());
+    EXPECT_EQ(night.theme, LaunchTheme::Night);
+
+    CliOptions bad = Cli::parseArgs({"LgnReader.exe", "--theme", "twilight"});
+    EXPECT_FALSE(bad.errorMessage.isEmpty());
+}
+
+TEST(LgnPreferencesTest, DayNightThemePairsToggleAndPersistence) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    {
+        Preferences p(dir.path());
+        EXPECT_EQ(p.dayEditorTheme(), "Solarized (Light)+");
+        EXPECT_EQ(p.dayPreviewTheme(), "Solarized (Light)");
+        EXPECT_EQ(p.nightEditorTheme(), "Solarized (Dark)+");
+        EXPECT_EQ(p.nightPreviewTheme(), "Solarized (Dark)");
+        EXPECT_EQ(p.shortcutToggleDayNight(), "Ctrl+Shift+T");
+        EXPECT_FALSE(p.editorVimMode());
+        EXPECT_EQ(p.easterEggMascot(), "auto");
+
+        p.applyNightTheme();
+        EXPECT_TRUE(p.isNightThemeActive());
+        EXPECT_EQ(p.editorStyleName(), "Solarized (Dark)+");
+        EXPECT_EQ(p.htmlStyleName(), "Solarized (Dark)");
+
+        bool nowNight = p.toggleDayNightTheme();
+        EXPECT_FALSE(nowNight);
+        EXPECT_FALSE(p.isNightThemeActive());
+        EXPECT_EQ(p.editorStyleName(), "Solarized (Light)+");
+        EXPECT_EQ(p.htmlStyleName(), "Solarized (Light)");
+
+        p.setEditorVimMode(true);
+        p.setEasterEggMascot("always");
+        p.sync();
+    }
+
+    Preferences p2(dir.path());
+    EXPECT_TRUE(p2.editorVimMode());
+    EXPECT_EQ(p2.easterEggMascot(), "always");
+    EXPECT_EQ(p2.editorStyleName(), "Solarized (Light)+");
+
+    ConfigCheckResult res = Cli::checkConfig(dir.path());
+    EXPECT_TRUE(res.ok) << res.formatReport().toStdString();
+}
+
 int main(int argc, char **argv) {
     Q_INIT_RESOURCE(windown3000);
     QCoreApplication app(argc, argv);

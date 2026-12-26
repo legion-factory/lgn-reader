@@ -38,6 +38,39 @@
 #include <QHBoxLayout>
 #include <QToolBar>
 
+
+namespace {
+
+QColor blendChromeColor(const QColor &a, const QColor &b, qreal ratioA)
+{
+    const qreal rb = 1.0 - ratioA;
+    return QColor::fromRgbF(
+        a.redF() * ratioA + b.redF() * rb,
+        a.greenF() * ratioA + b.greenF() * rb,
+        a.blueF() * ratioA + b.blueF() * rb);
+}
+
+QIcon tintedToolbarIcon(const QString &name, const QColor &color)
+{
+    QPixmap src(QStringLiteral(":/icons/toolbar/%1.png").arg(name));
+    if (src.isNull())
+        return QIcon();
+    QImage img = src.toImage().convertToFormat(QImage::Format_ARGB32);
+    const int r = color.red();
+    const int g = color.green();
+    const int b = color.blue();
+    for (int y = 0; y < img.height(); ++y) {
+        QRgb *line = reinterpret_cast<QRgb *>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            int a = qAlpha(line[x]);
+            line[x] = qRgba(r, g, b, a);
+        }
+    }
+    return QIcon(QPixmap::fromImage(img));
+}
+
+} // namespace
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , m_prefs(new Preferences(this))
@@ -135,6 +168,7 @@ MainWindow::MainWindow(QWidget *parent)
             "- **Ctrl+Shift+P** — Toggle Preview pane\n"
             "- **Ctrl+Shift+C** — Copy selected context for AI\n"
             "- **Ctrl+Shift+M** — Toggle Minimal UI\n"
+            "- **Ctrl+Shift+T** — Toggle Day / Night theme\n"
             "- **F1** — Open Keyboard Shortcuts cheat sheet\n"
             "- **Ctrl+,** — Preferences\n\n"
             "## Features\n\n"
@@ -145,7 +179,7 @@ MainWindow::MainWindow(QWidget *parent)
             "  - [x] Text-based `settings.ini` for AI agent customization\n"
             "  - [ ] Open your next Markdown document\n\n"
             "## Code\n\n"
-            "```python\nprint(\"Hello from LgnReader 0.1.0!\")\n```\n";
+            "```python\nprint(\"Hello from LgnReader 0.2.0!\")\n```\n";
         m_editor->blockSignals(true);
         m_editor->setPlainText(welcome);
         QTextCursor welcomeCur = m_editor->textCursor();
@@ -162,6 +196,22 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_document, &Document::modifiedChanged, this, &MainWindow::updateTitle);
     connect(m_document, &Document::fileChangedExternally, this, &MainWindow::onFileChangedExternally);
     connect(m_editor, &Editor::wordCountChanged, this, &MainWindow::onWordCountChanged);
+    connect(m_editor, &Editor::vimModeChanged, this, [this](Editor::VimMode) {
+        updateVimModeIndicator();
+    });
+    connect(m_editor, &Editor::vimSearchRequested, this, &MainWindow::onFindReplace);
+    connect(m_editor, &Editor::vimSearchNextRequested, this, [this]() {
+        if (m_findReplace)
+            m_findReplace->findNext();
+        else
+            onFindReplace();
+    });
+    connect(m_editor, &Editor::vimSearchPrevRequested, this, [this]() {
+        if (m_findReplace)
+            m_findReplace->findPrevious();
+        else
+            onFindReplace();
+    });
 
     // Bidirectional scroll sync
     connect(m_editor->verticalScrollBar(), &QScrollBar::valueChanged,
@@ -180,19 +230,19 @@ MainWindow::MainWindow(QWidget *parent)
     // Preferences changed (UI dialog or hot-reloaded settings.ini / themes/)
     connect(m_prefs, &Preferences::changed, this, [this]() {
         m_editor->applyPreferences();
+        applyChromeTheme();
         m_document->renderNow();
         applyShortcuts();
-        if (m_minimalUi)
-            statusBar()->hide();
-        else if (m_prefs->editorShowWordCount())
-            statusBar()->show();
-        else
-            statusBar()->hide();
+        updateVimModeIndicator();
+        updateStatusBarVisibility();
     });
     connect(m_prefs, &Preferences::externalConfigChanged, this, [this]() {
         statusBar()->showMessage(tr("Reloaded configuration / themes"), 3000);
     });
 
+    applyChromeTheme();
+    updateVimModeIndicator();
+    updateStatusBarVisibility();
     m_prefs->startWatchingConfig();
 }
 
@@ -633,6 +683,9 @@ void MainWindow::createActions()
     m_actToggleMinimalUi->setCheckable(true);
     connect(m_actToggleMinimalUi, &QAction::triggered, this, &MainWindow::onToggleMinimalUi);
 
+    m_actToggleDayNight = new QAction(tr("Toggle &Day / Night Theme"), this);
+    connect(m_actToggleDayNight, &QAction::triggered, this, &MainWindow::onToggleDayNight);
+
     m_actNew = new QAction(tr("&New"), this);
     m_actNew->setShortcut(QKeySequence::New);
     connect(m_actNew, &QAction::triggered, this, &MainWindow::onNew);
@@ -664,7 +717,7 @@ void MainWindow::createActions()
 
     // Window-level shortcuts keep working when the menu bar is hidden in Minimal UI.
     for (QAction *act : {m_actToggleEditor, m_actTogglePreview, m_actCopyForAi,
-                         m_actShowShortcuts, m_actToggleMinimalUi,
+                         m_actShowShortcuts, m_actToggleMinimalUi, m_actToggleDayNight,
                          m_actNew, m_actOpen, m_actSave, m_actSaveAs,
                          m_actFind, m_actQuit, m_actPrefs}) {
         registerWindowShortcut(act);
@@ -686,6 +739,7 @@ void MainWindow::applyShortcuts()
     QString aiKey = m_prefs->shortcutCopyForAi();
     QString shKey = m_prefs->shortcutShowShortcuts();
     QString minKey = m_prefs->shortcutToggleMinimalUi();
+    QString dnKey  = m_prefs->shortcutToggleDayNight();
 
     if (m_actToggleEditor) {
         m_actToggleEditor->setShortcut(QKeySequence(edKey));
@@ -706,6 +760,10 @@ void MainWindow::applyShortcuts()
     if (m_actToggleMinimalUi) {
         m_actToggleMinimalUi->setShortcut(QKeySequence(minKey));
         m_actToggleMinimalUi->setToolTip(tr("Toggle Minimal UI (%1)").arg(minKey));
+    }
+    if (m_actToggleDayNight) {
+        m_actToggleDayNight->setShortcut(QKeySequence(dnKey));
+        m_actToggleDayNight->setToolTip(tr("Toggle Day / Night Theme (%1)").arg(dnKey));
     }
     if (m_layoutToggleEditorAct) {
         m_layoutToggleEditorAct->setText(tr("Toggle Editor (%1)").arg(edKey));
@@ -788,6 +846,7 @@ void MainWindow::createMenus()
     viewMenu->addAction(m_actToggleEditor);
     viewMenu->addAction(m_actTogglePreview);
     viewMenu->addAction(m_actToggleMinimalUi);
+    viewMenu->addAction(m_actToggleDayNight);
     viewMenu->addSeparator();
     viewMenu->addAction(m_actShowShortcuts);
     viewMenu->addAction(m_actPrefs);
@@ -822,30 +881,24 @@ void MainWindow::createToolBar()
     toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     auto icon = [](const QString &name) {
-        QPixmap src(QStringLiteral(":/icons/toolbar/%1.png").arg(name));
-        if (src.isNull()) return QIcon();
-        QImage img = src.toImage().convertToFormat(QImage::Format_ARGB32);
-        for (int y = 0; y < img.height(); y++) {
-            QRgb *line = reinterpret_cast<QRgb *>(img.scanLine(y));
-            for (int x = 0; x < img.width(); x++) {
-                int a = qAlpha(line[x]);
-                line[x] = qRgba(255, 255, 255, a);
-            }
-        }
-        return QIcon(QPixmap::fromImage(img));
+        return tintedToolbarIcon(name, QColor(255, 255, 255));
+    };
+    auto tagIcon = [](QAction *act, const QString &name) {
+        if (act) act->setProperty("iconName", name);
+        return act;
     };
 
-    toolbar->addAction(icon("shift-left"), tr("Shift Left"), m_editor, &Editor::unindentSelection)
+    tagIcon(toolbar->addAction(icon("shift-left"), tr("Shift Left"), m_editor, &Editor::unindentSelection), "shift-left")
         ->setToolTip(tr("Shift Left"));
-    toolbar->addAction(icon("shift-right"), tr("Shift Right"), m_editor, &Editor::indentSelection)
+    tagIcon(toolbar->addAction(icon("shift-right"), tr("Shift Right"), m_editor, &Editor::indentSelection), "shift-right")
         ->setToolTip(tr("Shift Right"));
     toolbar->addSeparator();
 
-    toolbar->addAction(icon("bold"), tr("Strong"), m_editor, &Editor::toggleBold)
+    tagIcon(toolbar->addAction(icon("bold"), tr("Strong"), m_editor, &Editor::toggleBold), "bold")
         ->setToolTip(tr("Strong (Ctrl+B)"));
-    toolbar->addAction(icon("italic"), tr("Emphasize"), m_editor, &Editor::toggleItalic)
+    tagIcon(toolbar->addAction(icon("italic"), tr("Emphasize"), m_editor, &Editor::toggleItalic), "italic")
         ->setToolTip(tr("Emphasize (Ctrl+I)"));
-    toolbar->addAction(icon("underline"), tr("Underline"), [this]() {
+    tagIcon(toolbar->addAction(icon("underline"), tr("Underline"), [this]() {
         QTextCursor cur = m_editor->textCursor();
         if (cur.hasSelection()) {
             cur.insertText("_" + cur.selectedText() + "_");
@@ -854,7 +907,7 @@ void MainWindow::createToolBar()
             cur.movePosition(QTextCursor::Left);
             m_editor->setTextCursor(cur);
         }
-    })->setToolTip(tr("Underline"));
+    }), "underline")->setToolTip(tr("Underline"));
     toolbar->addSeparator();
 
     auto insertHeading = [this](int level) {
@@ -869,29 +922,29 @@ void MainWindow::createToolBar()
         }
         cur.insertText(QString(level, '#') + " ");
     };
-    toolbar->addAction(icon("h1"), tr("Heading 1"), [=]() { insertHeading(1); })->setToolTip(tr("Heading 1 (Ctrl+1)"));
-    toolbar->addAction(icon("h2"), tr("Heading 2"), [=]() { insertHeading(2); })->setToolTip(tr("Heading 2 (Ctrl+2)"));
-    toolbar->addAction(icon("h3"), tr("Heading 3"), [=]() { insertHeading(3); })->setToolTip(tr("Heading 3 (Ctrl+3)"));
+    tagIcon(toolbar->addAction(icon("h1"), tr("Heading 1"), [=]() { insertHeading(1); }), "h1")->setToolTip(tr("Heading 1 (Ctrl+1)"));
+    tagIcon(toolbar->addAction(icon("h2"), tr("Heading 2"), [=]() { insertHeading(2); }), "h2")->setToolTip(tr("Heading 2 (Ctrl+2)"));
+    tagIcon(toolbar->addAction(icon("h3"), tr("Heading 3"), [=]() { insertHeading(3); }), "h3")->setToolTip(tr("Heading 3 (Ctrl+3)"));
     toolbar->addSeparator();
 
-    toolbar->addAction(icon("ul"), tr("Unordered List"), [this]() {
+    tagIcon(toolbar->addAction(icon("ul"), tr("Unordered List"), [this]() {
         QTextCursor cur = m_editor->textCursor();
         cur.movePosition(QTextCursor::StartOfBlock);
         cur.insertText("- ");
-    })->setToolTip(tr("Unordered List"));
-    toolbar->addAction(icon("ol"), tr("Ordered List"), [this]() {
+    }), "ul")->setToolTip(tr("Unordered List"));
+    tagIcon(toolbar->addAction(icon("ol"), tr("Ordered List"), [this]() {
         QTextCursor cur = m_editor->textCursor();
         cur.movePosition(QTextCursor::StartOfBlock);
         cur.insertText("1. ");
-    })->setToolTip(tr("Ordered List"));
+    }), "ol")->setToolTip(tr("Ordered List"));
     toolbar->addSeparator();
 
-    toolbar->addAction(icon("blockquote"), tr("Blockquote"), [this]() {
+    tagIcon(toolbar->addAction(icon("blockquote"), tr("Blockquote"), [this]() {
         QTextCursor cur = m_editor->textCursor();
         cur.movePosition(QTextCursor::StartOfBlock);
         cur.insertText("> ");
-    })->setToolTip(tr("Blockquote"));
-    toolbar->addAction(icon("code"), tr("Inline Code"), [this]() {
+    }), "blockquote")->setToolTip(tr("Blockquote"));
+    tagIcon(toolbar->addAction(icon("code"), tr("Inline Code"), [this]() {
         QTextCursor cur = m_editor->textCursor();
         if (cur.hasSelection()) {
             cur.insertText("`" + cur.selectedText() + "`");
@@ -900,22 +953,22 @@ void MainWindow::createToolBar()
             cur.movePosition(QTextCursor::Up);
             m_editor->setTextCursor(cur);
         }
-    })->setToolTip(tr("Inline Code"));
-    toolbar->addAction(icon("link"), tr("Link"), [this]() {
+    }), "code")->setToolTip(tr("Inline Code"));
+    tagIcon(toolbar->addAction(icon("link"), tr("Link"), [this]() {
         QTextCursor cur = m_editor->textCursor();
         cur.insertText(cur.hasSelection() ? "[" + cur.selectedText() + "](url)" : "[text](url)");
-    })->setToolTip(tr("Link"));
-    toolbar->addAction(icon("image"), tr("Image"), [this]() {
+    }), "link")->setToolTip(tr("Link"));
+    tagIcon(toolbar->addAction(icon("image"), tr("Image"), [this]() {
         QTextCursor cur = m_editor->textCursor();
         cur.insertText(cur.hasSelection() ? "![" + cur.selectedText() + "](url)" : "![alt](url)");
-    })->setToolTip(tr("Image"));
+    }), "image")->setToolTip(tr("Image"));
     toolbar->addSeparator();
 
-    toolbar->addAction(icon("copyhtml"), tr("Copy HTML"), [this]() {
+    tagIcon(toolbar->addAction(icon("copyhtml"), tr("Copy HTML"), [this]() {
         QString html = m_document->renderer()->renderToHtml(m_document->markdown());
         QApplication::clipboard()->setText(html);
         statusBar()->showMessage(tr("HTML copied to clipboard"), 3000);
-    })->setToolTip(tr("Copy HTML"));
+    }), "copyhtml")->setToolTip(tr("Copy HTML"));
 
     // Copy for AI button
     auto *copyAiBtn = new QToolButton(toolbar);
@@ -928,25 +981,197 @@ void MainWindow::createToolBar()
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     toolbar->addWidget(spacer);
 
-    auto *layoutBtn = new QToolButton;
-    layoutBtn->setIcon(icon("layout"));
-    layoutBtn->setToolTip(tr("Layout"));
-    layoutBtn->setPopupMode(QToolButton::InstantPopup);
-    QMenu *layoutMenu = new QMenu(layoutBtn);
-    m_layoutToggleEditorAct = layoutMenu->addAction(
-        icon("hide-editor"), tr("Toggle Editor"), this, &MainWindow::onToggleEditor);
-    m_layoutTogglePreviewAct = layoutMenu->addAction(
-        icon("hide-preview"), tr("Toggle Preview"), this, &MainWindow::onTogglePreview);
-    layoutBtn->setMenu(layoutMenu);
-    toolbar->addWidget(layoutBtn);
+    m_layoutBtn = new QToolButton;
+    m_layoutBtn->setIcon(icon("layout"));
+    m_layoutBtn->setProperty("iconName", QStringLiteral("layout"));
+    m_layoutBtn->setToolTip(tr("Layout"));
+    m_layoutBtn->setPopupMode(QToolButton::InstantPopup);
+    QMenu *layoutMenu = new QMenu(m_layoutBtn);
+    m_layoutToggleEditorAct = tagIcon(layoutMenu->addAction(
+        icon("hide-editor"), tr("Toggle Editor"), this, &MainWindow::onToggleEditor), "hide-editor");
+    m_layoutTogglePreviewAct = tagIcon(layoutMenu->addAction(
+        icon("hide-preview"), tr("Toggle Preview"), this, &MainWindow::onTogglePreview), "hide-preview");
+    m_layoutBtn->setMenu(layoutMenu);
+    toolbar->addWidget(m_layoutBtn);
 }
 
 void MainWindow::createStatusBar()
 {
+    m_vimModeLabel = new QLabel(this);
+    m_vimModeLabel->setObjectName(QStringLiteral("vimModeLabel"));
+    m_vimModeLabel->hide();
+    statusBar()->addWidget(m_vimModeLabel);
+
     m_wordCountLabel->setText(tr("  0 words  |  0 characters  "));
     statusBar()->addPermanentWidget(m_wordCountLabel);
-    if (!m_prefs->editorShowWordCount())
+    updateStatusBarVisibility();
+}
+
+void MainWindow::updateStatusBarVisibility()
+{
+    if (m_minimalUi) {
         statusBar()->hide();
+        return;
+    }
+    const bool showWords = m_prefs->editorShowWordCount();
+    const bool showVim = m_prefs->editorVimMode();
+    if (m_wordCountLabel)
+        m_wordCountLabel->setVisible(showWords);
+    if (showWords || showVim)
+        statusBar()->show();
+    else
+        statusBar()->hide();
+}
+
+void MainWindow::updateVimModeIndicator()
+{
+    if (!m_vimModeLabel)
+        return;
+    const QString label = m_editor->vimModeLabel();
+    if (label.isEmpty()) {
+        m_vimModeLabel->hide();
+    } else {
+        m_vimModeLabel->setText(QStringLiteral(" %1 ").arg(label));
+        m_vimModeLabel->show();
+    }
+}
+
+void MainWindow::applyChromeTheme()
+{
+    const EditorTheme &theme = m_editor->currentTheme();
+    const QColor bg = theme.background.isValid() ? theme.background : QColor(0x00, 0x2b, 0x36);
+    const QColor fg = theme.foreground.isValid() ? theme.foreground : QColor(0x83, 0x94, 0x96);
+    const bool isDark = bg.lightnessF() < 0.5;
+
+    const QColor surface = isDark ? bg.lighter(118) : bg.darker(104);
+    const QColor surfaceHover = isDark ? bg.lighter(138) : bg.darker(111);
+    const QColor border = isDark ? bg.lighter(145) : bg.darker(118);
+    const QColor fgBright = isDark ? fg.lighter(128) : fg.darker(130);
+    const QColor fgMuted = blendChromeColor(fg, bg, 0.72);
+    const QColor accent = theme.caret.isValid() ? theme.caret : fgBright;
+
+    setStyleSheet(QStringLiteral(
+        "QMainWindow { background-color: %1; }"
+        "QMenuBar {"
+        "  background-color: %2;"
+        "  color: %5;"
+        "  border-bottom: 1px solid %4;"
+        "  padding: 2px 4px;"
+        "}"
+        "QMenuBar::item {"
+        "  background: transparent;"
+        "  color: %5;"
+        "  padding: 4px 8px;"
+        "  border-radius: 3px;"
+        "}"
+        "QMenuBar::item:selected, QMenuBar::item:pressed {"
+        "  background-color: %3;"
+        "  color: %6;"
+        "}"
+        "QMenu {"
+        "  background-color: %2;"
+        "  color: %5;"
+        "  border: 1px solid %4;"
+        "  padding: 4px 0px;"
+        "}"
+        "QMenu::item {"
+        "  padding: 5px 24px 5px 14px;"
+        "}"
+        "QMenu::item:selected {"
+        "  background-color: %3;"
+        "  color: %6;"
+        "}"
+        "QMenu::item:disabled {"
+        "  color: %7;"
+        "}"
+        "QMenu::separator {"
+        "  height: 1px;"
+        "  background: %4;"
+        "  margin: 4px 8px;"
+        "}"
+        "QToolBar {"
+        "  background-color: %2;"
+        "  color: %5;"
+        "  border: none;"
+        "  border-bottom: 1px solid %4;"
+        "  spacing: 2px;"
+        "  padding: 2px 6px;"
+        "}"
+        "QToolBar::separator {"
+        "  width: 1px;"
+        "  background: %4;"
+        "  margin: 4px 6px;"
+        "}"
+        "QToolButton {"
+        "  background: transparent;"
+        "  color: %5;"
+        "  border: none;"
+        "  border-radius: 3px;"
+        "  padding: 3px 6px;"
+        "}"
+        "QToolButton:hover, QToolButton:pressed, QToolButton:checked {"
+        "  background-color: %3;"
+        "  color: %6;"
+        "}"
+        "QStatusBar {"
+        "  background-color: %2;"
+        "  color: %7;"
+        "  border-top: 1px solid %4;"
+        "}"
+        "QStatusBar::item { border: none; }"
+        "QStatusBar QLabel { color: %7; background: transparent; }"
+        "QLabel#vimModeLabel {"
+        "  color: %8;"
+        "  font-weight: bold;"
+        "  font-family: Consolas, 'Cascadia Mono', monospace;"
+        "  padding: 1px 8px;"
+        "}"
+        "QSplitter::handle {"
+        "  background-color: %4;"
+        "  width: 1px;"
+        "  height: 1px;"
+        "}"
+        "QLabel#minimalHint {"
+        "  color: %7;"
+        "  background-color: %1;"
+        "  padding: 2px 10px;"
+        "  font-size: 11px;"
+        "}"
+    ).arg(
+        bg.name(),
+        surface.name(),
+        surfaceHover.name(),
+        border.name(),
+        fg.name(),
+        fgBright.name(),
+        fgMuted.name(),
+        accent.name()
+    ));
+
+    // Re-tint toolbar icons to stay high-contrast on both dark and light themes
+    const QColor iconTint = fgBright;
+    if (m_toolbar) {
+        for (QAction *act : m_toolbar->actions()) {
+            const QString iconName = act->property("iconName").toString();
+            if (!iconName.isEmpty())
+                act->setIcon(tintedToolbarIcon(iconName, iconTint));
+        }
+    }
+    if (m_layoutBtn) {
+        const QString iconName = m_layoutBtn->property("iconName").toString();
+        if (!iconName.isEmpty())
+            m_layoutBtn->setIcon(tintedToolbarIcon(iconName, iconTint));
+    }
+    for (QAction *act : {m_layoutToggleEditorAct, m_layoutTogglePreviewAct}) {
+        if (!act) continue;
+        const QString iconName = act->property("iconName").toString();
+        if (!iconName.isEmpty())
+            act->setIcon(tintedToolbarIcon(iconName, iconTint));
+    }
+
+    // Update Easter Egg theme synchronously
+    if (m_easterEgg)
+        m_easterEgg->applyTheme(theme, m_prefs->editorStyleName());
 }
 
 // ---------------------------------------------------------------------------
@@ -955,12 +1180,33 @@ void MainWindow::createStatusBar()
 void MainWindow::updatePaneVisibility()
 {
     if (!m_editorVisible && !m_previewVisible) {
+        if (m_centralStack->currentWidget() != m_easterEgg) {
+            m_easterEgg->prepareForShow(m_prefs->easterEggMascot());
+        }
         m_centralStack->setCurrentWidget(m_easterEgg);
     } else {
         m_centralStack->setCurrentWidget(m_splitter);
         m_editor->setVisible(m_editorVisible);
         m_preview->setVisible(m_previewVisible);
     }
+}
+
+void MainWindow::applyLaunchTheme(LaunchTheme theme)
+{
+    if (theme == LaunchTheme::Day) {
+        m_prefs->applyDayTheme();
+    } else if (theme == LaunchTheme::Night) {
+        m_prefs->applyNightTheme();
+    }
+}
+
+void MainWindow::onToggleDayNight()
+{
+    const bool nowNight = m_prefs->toggleDayNightTheme();
+    const QString label = nowNight
+        ? tr("Night theme (%1)").arg(m_prefs->nightEditorTheme())
+        : tr("Day theme (%1)").arg(m_prefs->dayEditorTheme());
+    statusBar()->showMessage(tr("Switched to %1").arg(label), 3000);
 }
 
 void MainWindow::onToggleEditor()
@@ -1020,10 +1266,7 @@ void MainWindow::applyMinimalUi()
     } else {
         if (m_minimalHint)
             m_minimalHint->hide();
-        if (m_prefs->editorShowWordCount())
-            statusBar()->show();
-        else
-            statusBar()->hide();
+        updateStatusBarVisibility();
     }
 }
 

@@ -12,7 +12,9 @@
 #include <QKeySequence>
 #include <QKeySequenceEdit>
 #include <QLabel>
+#include <QFrame>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -25,7 +27,11 @@ PreferencesDialog::PreferencesDialog(Preferences *prefs, QWidget *parent)
     setMinimumSize(540, 520);
 
     auto *tabs = new QTabWidget;
-    tabs->addTab(createEditorTab(),    tr("Editor"));
+    auto *edScroll = new QScrollArea;
+    edScroll->setWidgetResizable(true);
+    edScroll->setFrameShape(QFrame::NoFrame);
+    edScroll->setWidget(createEditorTab());
+    tabs->addTab(edScroll,             tr("Editor"));
     tabs->addTab(createMarkdownTab(),  tr("Markdown"));
     tabs->addTab(createPreviewTab(),   tr("Preview"));
     tabs->addTab(createShortcutsTab(), tr("Shortcuts"));
@@ -88,6 +94,25 @@ QWidget *PreferencesDialog::createEditorTab()
     themeLayout->addRow(themeNote);
     layout->addWidget(themeGroup);
 
+    // Day / Night theme pairs
+    auto *dnGroup = new QGroupBox(tr("Day / Night Switcher"));
+    auto *dnLayout = new QFormLayout(dnGroup);
+    const QStringList allEd = Preferences::availableEditorThemes(m_prefs->configDir());
+    const QStringList allPv = Preferences::availablePreviewThemes(m_prefs->configDir());
+    m_dayEditorTheme = new QComboBox;
+    m_dayEditorTheme->addItems(allEd);
+    m_dayPreviewTheme = new QComboBox;
+    m_dayPreviewTheme->addItems(allPv);
+    m_nightEditorTheme = new QComboBox;
+    m_nightEditorTheme->addItems(allEd);
+    m_nightPreviewTheme = new QComboBox;
+    m_nightPreviewTheme->addItems(allPv);
+    dnLayout->addRow(tr("Day editor theme:"), m_dayEditorTheme);
+    dnLayout->addRow(tr("Day preview CSS:"), m_dayPreviewTheme);
+    dnLayout->addRow(tr("Night editor theme:"), m_nightEditorTheme);
+    dnLayout->addRow(tr("Night preview CSS:"), m_nightPreviewTheme);
+    layout->addWidget(dnGroup);
+
     connect(m_editorTheme, &QComboBox::currentTextChanged, this, [this](const QString &name) {
         if (m_syncingThemes || !m_pairThemes || !m_pairThemes->isChecked())
             return;
@@ -146,6 +171,7 @@ QWidget *PreferencesDialog::createEditorTab()
     m_showWordCount = new QCheckBox(tr("Show word count in status bar"));
     m_syncScrolling = new QCheckBox(tr("Sync editor and preview scrolling"));
     m_autoReload = new QCheckBox(tr("Auto-reload file silently when modified externally"));
+    m_vimMode = new QCheckBox(tr("Enable Vim-lite mode (Normal / Insert / Visual)"));
     m_completeMatching = new QCheckBox(tr("Auto-complete matching brackets and quotes"));
     m_autoIncrementLists = new QCheckBox(tr("Auto-increment numbered lists"));
     m_convertTabs = new QCheckBox(tr("Convert tabs to spaces"));
@@ -153,6 +179,16 @@ QWidget *PreferencesDialog::createEditorTab()
     behaviorLayout->addWidget(m_showWordCount);
     behaviorLayout->addWidget(m_syncScrolling);
     behaviorLayout->addWidget(m_autoReload);
+    behaviorLayout->addWidget(m_vimMode);
+    auto *mascotRow = new QHBoxLayout;
+    mascotRow->addWidget(new QLabel(tr("Easter-egg mascot:")));
+    m_easterEggMascot = new QComboBox;
+    m_easterEggMascot->addItem(tr("Auto (~45% surprise)"), QStringLiteral("auto"));
+    m_easterEggMascot->addItem(tr("Always show"), QStringLiteral("always"));
+    m_easterEggMascot->addItem(tr("Never show"), QStringLiteral("never"));
+    mascotRow->addWidget(m_easterEggMascot);
+    mascotRow->addStretch();
+    behaviorLayout->addLayout(mascotRow);
     behaviorLayout->addWidget(m_completeMatching);
     behaviorLayout->addWidget(m_autoIncrementLists);
     behaviorLayout->addWidget(m_convertTabs);
@@ -311,6 +347,7 @@ QWidget *PreferencesDialog::createShortcutsTab()
         m_keyCopyForAi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+C")));
         m_keyShowShortcuts->setKeySequence(QKeySequence(QStringLiteral("F1")));
         m_keyToggleMinimalUi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+M")));
+        m_keyToggleDayNight->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+T")));
     });
     form->addRow(QString(), resetBtn);
 
@@ -347,6 +384,15 @@ void PreferencesDialog::loadSettings()
     m_showWordCount->setChecked(m_prefs->editorShowWordCount());
     m_syncScrolling->setChecked(m_prefs->editorSyncScrolling());
     m_autoReload->setChecked(m_prefs->editorAutoReload());
+    if (m_vimMode) m_vimMode->setChecked(m_prefs->editorVimMode());
+    if (m_dayEditorTheme) m_dayEditorTheme->setCurrentText(m_prefs->dayEditorTheme());
+    if (m_dayPreviewTheme) m_dayPreviewTheme->setCurrentText(m_prefs->dayPreviewTheme());
+    if (m_nightEditorTheme) m_nightEditorTheme->setCurrentText(m_prefs->nightEditorTheme());
+    if (m_nightPreviewTheme) m_nightPreviewTheme->setCurrentText(m_prefs->nightPreviewTheme());
+    if (m_easterEggMascot) {
+        int idx = m_easterEggMascot->findData(m_prefs->easterEggMascot().trimmed().toLower());
+        m_easterEggMascot->setCurrentIndex(idx >= 0 ? idx : 0);
+    }
     m_completeMatching->setChecked(m_prefs->editorCompleteMatchingCharacters());
     m_autoIncrementLists->setChecked(m_prefs->editorAutoIncrementNumberedLists());
     m_convertTabs->setChecked(m_prefs->editorConvertTabs());
@@ -386,6 +432,8 @@ void PreferencesDialog::loadSettings()
     m_keyCopyForAi->setKeySequence(QKeySequence(m_prefs->shortcutCopyForAi()));
     m_keyShowShortcuts->setKeySequence(QKeySequence(m_prefs->shortcutShowShortcuts()));
     m_keyToggleMinimalUi->setKeySequence(QKeySequence(m_prefs->shortcutToggleMinimalUi()));
+    if (m_keyToggleDayNight)
+        m_keyToggleDayNight->setKeySequence(QKeySequence(m_prefs->shortcutToggleDayNight()));
     m_syncingThemes = false;
 }
 
@@ -405,6 +453,13 @@ void PreferencesDialog::applySettings()
     m_prefs->setEditorShowWordCount(m_showWordCount->isChecked());
     m_prefs->setEditorSyncScrolling(m_syncScrolling->isChecked());
     m_prefs->setEditorAutoReload(m_autoReload->isChecked());
+    if (m_vimMode) m_prefs->setEditorVimMode(m_vimMode->isChecked());
+    if (m_dayEditorTheme) m_prefs->setDayEditorTheme(m_dayEditorTheme->currentText());
+    if (m_dayPreviewTheme) m_prefs->setDayPreviewTheme(m_dayPreviewTheme->currentText());
+    if (m_nightEditorTheme) m_prefs->setNightEditorTheme(m_nightEditorTheme->currentText());
+    if (m_nightPreviewTheme) m_prefs->setNightPreviewTheme(m_nightPreviewTheme->currentText());
+    if (m_easterEggMascot)
+        m_prefs->setEasterEggMascot(m_easterEggMascot->currentData().toString());
     m_prefs->setEditorCompleteMatchingCharacters(m_completeMatching->isChecked());
     m_prefs->setEditorAutoIncrementNumberedLists(m_autoIncrementLists->isChecked());
     m_prefs->setEditorConvertTabs(m_convertTabs->isChecked());
@@ -448,4 +503,7 @@ void PreferencesDialog::applySettings()
         m_keyShowShortcuts->keySequence().toString(QKeySequence::PortableText));
     m_prefs->setShortcutToggleMinimalUi(
         m_keyToggleMinimalUi->keySequence().toString(QKeySequence::PortableText));
+    if (m_keyToggleDayNight)
+        m_prefs->setShortcutToggleDayNight(
+            m_keyToggleDayNight->keySequence().toString(QKeySequence::PortableText));
 }

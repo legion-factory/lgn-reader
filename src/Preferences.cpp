@@ -1,4 +1,5 @@
 #include "Preferences.h"
+#include "ThemeParser.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -284,6 +285,7 @@ PREF_BOOL("editor/autoIncrementLists", editorAutoIncrementNumberedLists, setEdit
 PREF_BOOL("editor/convertTabs",      editorConvertTabs,      setEditorConvertTabs,      true)
 PREF_BOOL("editor/ensureNewline",    editorEnsuresNewlineAtEndOfFile, setEditorEnsuresNewlineAtEndOfFile, true)
 PREF_BOOL("editor/autoReload",       editorAutoReload,       setEditorAutoReload,       true)
+PREF_BOOL("editor/vimMode",          editorVimMode,          setEditorVimMode,          false)
 
 // -- Markdown extensions ---------------------------------------------------
 PREF_BOOL("markdown/tables",         extensionTables,         setExtensionTables,         true)
@@ -417,7 +419,61 @@ void Preferences::setShortcutTogglePreview(const QString &v)
 
 PREF_STRING("Shortcuts/copyForAi",     shortcutCopyForAi,     setShortcutCopyForAi,     "Ctrl+Shift+C")
 PREF_STRING("Shortcuts/showShortcuts", shortcutShowShortcuts, setShortcutShowShortcuts, "F1")
+// -- Day / Night theme pairs -----------------------------------------------
+PREF_STRING("Themes/dayEditorTheme",    dayEditorTheme,    setDayEditorTheme,    "Solarized (Light)+")
+PREF_STRING("Themes/dayPreviewTheme",   dayPreviewTheme,   setDayPreviewTheme,   "Solarized (Light)")
+PREF_STRING("Themes/nightEditorTheme",  nightEditorTheme,  setNightEditorTheme,  "Solarized (Dark)+")
+PREF_STRING("Themes/nightPreviewTheme", nightPreviewTheme, setNightPreviewTheme, "Solarized (Dark)")
+
+bool Preferences::isNightThemeActive() const
+{
+    const QString current = editorStyleName();
+    if (current.compare(nightEditorTheme(), Qt::CaseInsensitive) == 0)
+        return true;
+    if (current.compare(dayEditorTheme(), Qt::CaseInsensitive) == 0)
+        return false;
+    const QString path = resolveEditorThemePath(current, m_configDir);
+    if (!path.isEmpty()) {
+        EditorTheme t = EditorTheme::load(path);
+        return t.background.lightnessF() < 0.5;
+    }
+    return current.contains(QStringLiteral("Dark"), Qt::CaseInsensitive) ||
+           current.contains(QStringLiteral("Night"), Qt::CaseInsensitive);
+}
+
+void Preferences::applyDayTheme()
+{
+    markSelfWrite();
+    m_settings.setValue("editor/styleName", dayEditorTheme());
+    m_settings.setValue("html/styleName", dayPreviewTheme());
+    m_settings.sync();
+    emit changed();
+}
+
+void Preferences::applyNightTheme()
+{
+    markSelfWrite();
+    m_settings.setValue("editor/styleName", nightEditorTheme());
+    m_settings.setValue("html/styleName", nightPreviewTheme());
+    m_settings.sync();
+    emit changed();
+}
+
+bool Preferences::toggleDayNightTheme()
+{
+    if (isNightThemeActive()) {
+        applyDayTheme();
+        return false;
+    }
+    applyNightTheme();
+    return true;
+}
+
+// -- Easter Egg ------------------------------------------------------------
+PREF_STRING("EasterEgg/mascot", easterEggMascot, setEasterEggMascot, "auto")
+
 PREF_STRING("Shortcuts/toggleMinimalUi", shortcutToggleMinimalUi, setShortcutToggleMinimalUi, "Ctrl+Shift+M")
+PREF_STRING("Shortcuts/toggleDayNight",  shortcutToggleDayNight,  setShortcutToggleDayNight,  "Ctrl+Shift+T")
 
 void Preferences::resetShortcutsToDefaults()
 {
@@ -427,6 +483,7 @@ void Preferences::resetShortcutsToDefaults()
     m_settings.setValue("Shortcuts/copyForAi",     QStringLiteral("Ctrl+Shift+C"));
     m_settings.setValue("Shortcuts/showShortcuts", QStringLiteral("F1"));
     m_settings.setValue("Shortcuts/toggleMinimalUi", QStringLiteral("Ctrl+Shift+M"));
+    m_settings.setValue("Shortcuts/toggleDayNight",  QStringLiteral("Ctrl+Shift+T"));
     m_settings.sync();
     emit changed();
 }

@@ -88,7 +88,12 @@ CliOptions parseArgs(const QStringList &arguments)
     QCommandLineOption minimalOpt(
         QStringLiteral("minimal"),
         QStringLiteral("Hide menus, toolbar, and status bar for this launch."));
+    QCommandLineOption themeOpt(
+        QStringList{QStringLiteral("t"), QStringLiteral("theme")},
+        QStringLiteral("Apply configured Day or Night theme pair on launch: day or night."),
+        QStringLiteral("day|night"));
     parser.addOption(minimalOpt);
+    parser.addOption(themeOpt);
     parser.addPositionalArgument(
         QStringLiteral("file"),
         QStringLiteral("Markdown file to open (supports file.md:LINE)."),
@@ -112,6 +117,19 @@ CliOptions parseArgs(const QStringList &arguments)
 
     opts.checkConfig = parser.isSet(checkConfigOpt);
     opts.minimal = parser.isSet(minimalOpt);
+
+    if (parser.isSet(themeOpt)) {
+        QString themeStr = parser.value(themeOpt).trimmed().toLower();
+        if (themeStr == QStringLiteral("day")) {
+            opts.theme = LaunchTheme::Day;
+        } else if (themeStr == QStringLiteral("night")) {
+            opts.theme = LaunchTheme::Night;
+        } else {
+            opts.errorMessage = QStringLiteral("Invalid --theme value '%1'. Expected: day or night.")
+                .arg(themeStr);
+            return opts;
+        }
+    }
 
     if (parser.isSet(modeOpt)) {
         QString modeStr = parser.value(modeOpt).trimmed().toLower();
@@ -208,6 +226,35 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
         }
     }
 
+    // Check Day/Night theme pairs
+    const QList<QPair<QString, QString>> pairEditorThemes = {
+        {QStringLiteral("Themes/dayEditorTheme"),   prefs.dayEditorTheme()},
+        {QStringLiteral("Themes/nightEditorTheme"), prefs.nightEditorTheme()},
+    };
+    for (const auto &item : pairEditorThemes) {
+        if (Preferences::resolveEditorThemePath(item.second, cfgDir).isEmpty()) {
+            res.warnings << QStringLiteral("%1 '%2' not found.").arg(item.first, item.second);
+        }
+    }
+    const QList<QPair<QString, QString>> pairPreviewThemes = {
+        {QStringLiteral("Themes/dayPreviewTheme"),   prefs.dayPreviewTheme()},
+        {QStringLiteral("Themes/nightPreviewTheme"), prefs.nightPreviewTheme()},
+    };
+    for (const auto &item : pairPreviewThemes) {
+        if (Preferences::resolvePreviewThemePath(item.second, cfgDir).isEmpty()) {
+            res.warnings << QStringLiteral("%1 '%2' not found.").arg(item.first, item.second);
+        }
+    }
+
+    // Check easter egg mascot mode
+    const QString mascot = prefs.easterEggMascot().trimmed().toLower();
+    if (mascot != QStringLiteral("auto") &&
+        mascot != QStringLiteral("always") &&
+        mascot != QStringLiteral("never")) {
+        res.warnings << QStringLiteral("EasterEgg/mascot '%1' is unrecognized (expected auto, always, or never).")
+                            .arg(prefs.easterEggMascot());
+    }
+
     // Check shortcuts
     const QList<QPair<QString, QString>> shortcuts = {
         {QStringLiteral("Shortcuts/toggleEditor"),  prefs.shortcutToggleEditor()},
@@ -215,6 +262,7 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
         {QStringLiteral("Shortcuts/copyForAi"),     prefs.shortcutCopyForAi()},
         {QStringLiteral("Shortcuts/showShortcuts"), prefs.shortcutShowShortcuts()},
         {QStringLiteral("Shortcuts/toggleMinimalUi"), prefs.shortcutToggleMinimalUi()},
+        {QStringLiteral("Shortcuts/toggleDayNight"),  prefs.shortcutToggleDayNight()},
     };
     QMap<QString, QString> seen;
     for (const auto &item : shortcuts) {

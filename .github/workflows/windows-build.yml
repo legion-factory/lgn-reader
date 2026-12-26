@@ -21,17 +21,60 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2019_64
-          modules: qtwebengine qtwebchannel qtpositioning
+          modules: qtsvg
           cache: true
 
-      - name: Configure
+      - name: Configure (WebView2)
         run: >
           cmake -B build -DCMAKE_BUILD_TYPE=Release
-          -DWINDOWN_USE_WEBVIEW2=OFF
+          -DWINDOWN_USE_WEBVIEW2=ON
           -A x64
 
       - name: Build
         run: cmake --build build --config Release --parallel
+
+      - name: Verify embedded Windows icon resource
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = (Resolve-Path "build\Release\LgnReader.exe").Path
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Collections.Generic;
+          using System.Runtime.InteropServices;
+
+          public static class IconProbe {
+              private const uint LOAD_LIBRARY_AS_DATAFILE = 0x00000002;
+              private delegate bool EnumResNameProc(IntPtr hModule, IntPtr lpszType, IntPtr lpszName, IntPtr lParam);
+
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+              private static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags);
+
+              [DllImport("kernel32.dll", SetLastError = true)]
+              private static extern bool FreeLibrary(IntPtr hModule);
+
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+              private static extern bool EnumResourceNames(IntPtr hModule, IntPtr lpszType, EnumResNameProc lpEnumFunc, IntPtr lParam);
+
+              public static int CountResources(string path, int resourceType) {
+                  IntPtr mod = LoadLibraryEx(path, IntPtr.Zero, LOAD_LIBRARY_AS_DATAFILE);
+                  if (mod == IntPtr.Zero) throw new Exception("LoadLibraryEx failed: " + Marshal.GetLastWin32Error());
+                  int count = 0;
+                  try {
+                      EnumResourceNames(mod, new IntPtr(resourceType), (m, t, n, p) => { count++; return true; }, IntPtr.Zero);
+                  } finally {
+                      FreeLibrary(mod);
+                  }
+                  return count;
+              }
+          }
+          "@
+          $groupIcons = [IconProbe]::CountResources($exe, 14) # RT_GROUP_ICON
+          $icons = [IconProbe]::CountResources($exe, 3)       # RT_ICON
+          Write-Host "Embedded RT_GROUP_ICON count: $groupIcons, RT_ICON count: $icons"
+          if ($groupIcons -lt 1 -or $icons -lt 7) {
+              throw "Expected at least 1 RT_GROUP_ICON and 7 RT_ICON entries in LgnReader.exe, found $groupIcons / $icons"
+          }
 
       - name: Test
         run: ctest --test-dir build --build-config Release --output-on-failure --timeout 120
@@ -52,12 +95,14 @@ jobs:
           Copy-Item uninstall.ps1 deploy\
           New-Item -ItemType Directory -Path deploy\skills\show-markdown -Force | Out-Null
           Copy-Item skills\show-markdown\SKILL.md deploy\skills\show-markdown\
-          Compress-Archive -Path deploy\* -DestinationPath LgnReader-0.1.0-Windows-x64.zip -Force
-          Get-FileHash LgnReader-0.1.0-Windows-x64.zip -Algorithm SHA256
+          Compress-Archive -Path deploy\* -DestinationPath LgnReader-0.2.0-Windows-x64.zip -Force
+          $zipInfo = Get-Item LgnReader-0.2.0-Windows-x64.zip
+          Write-Host ("Portable ZIP size: {0:N2} MB ({1} bytes)" -f ($zipInfo.Length / 1MB), $zipInfo.Length)
+          Get-FileHash LgnReader-0.2.0-Windows-x64.zip -Algorithm SHA256
 
       - name: Upload portable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: LgnReader-0.1.0-Windows-x64-zip
-          path: LgnReader-0.1.0-Windows-x64.zip
+          name: LgnReader-0.2.0-Windows-x64-zip
+          path: LgnReader-0.2.0-Windows-x64.zip
           if-no-files-found: error

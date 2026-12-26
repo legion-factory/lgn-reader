@@ -29,6 +29,8 @@
 
         <!-- App icons -->
         <file alias="icons/lgnreader.png">icons/lgnreader.png</file>
+        <file alias="icons/lgnreader.ico">icons/lgnreader.ico</file>
+        <file alias="icons/easter-egg-octopus.svg">icons/easter-egg-octopus.svg</file>
         <file alias="icons/windown3000.svg">icons/windown3000.svg</file>
 
         <!-- Toolbar icons (from MacDown 3000) -->

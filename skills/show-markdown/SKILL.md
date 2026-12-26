@@ -38,3 +38,9 @@ Start-Process LgnReader.exe -ArgumentList @("C:\path\to\notes.md", "--line", "15
 ```powershell
 Start-Process LgnReader.exe -ArgumentList @("C:\path\to\report.md", "--mode", "preview", "--minimal")
 ```
+
+### Open in Day or Night theme
+```powershell
+Start-Process LgnReader.exe -ArgumentList @("C:\path\to\report.md", "--theme", "day")
+Start-Process LgnReader.exe -ArgumentList @("C:\path\to\report.md", "--theme", "night")
+```

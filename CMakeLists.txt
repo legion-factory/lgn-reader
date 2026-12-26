@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(LgnReader VERSION 0.1.0 LANGUAGES C CXX)
+project(LgnReader VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,14 +13,10 @@ set(CMAKE_AUTOUIC ON)
 option(WINDOWN_STATIC_BUILD "Build a fully static single-exe binary" OFF)
 option(WINDOWN_USE_WEBVIEW2  "Use Microsoft WebView2 instead of QWebEngine" OFF)
 
-if(WIN32 AND NOT DEFINED WINDOWN_USE_WEBVIEW2)
-    set(WINDOWN_USE_WEBVIEW2 ON)
-endif()
-
 # ---------------------------------------------------------------------------
 # Qt
 # ---------------------------------------------------------------------------
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg)
 
 if(WINDOWN_USE_WEBVIEW2)
     add_compile_definitions(WINDOWN_USE_WEBVIEW2)
@@ -51,7 +47,7 @@ if(WINDOWN_USE_WEBVIEW2 AND WIN32)
     FetchContent_Declare(
         webview2
         URL https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2792.45
-        URL_HASH SHA256=0
+        URL_HASH SHA256=02ffd77440c09b5ff60f5f06defdc3fb07fb5630077c7cf6115bf6be793f91e3
     )
     FetchContent_MakeAvailable(webview2)
 endif()
@@ -77,10 +73,6 @@ set(LGNREADER_SOURCES
     src/ThemeParser.h           src/ThemeParser.cpp
 )
 
-if(WIN32)
-    list(APPEND LGNREADER_SOURCES resources/windown3000.rc)
-endif()
-
 # ---------------------------------------------------------------------------
 # Resources
 # ---------------------------------------------------------------------------
@@ -98,6 +90,7 @@ target_link_libraries(LgnReaderLib PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Svg
     hoedown
 )
 
@@ -108,21 +101,29 @@ if(WINDOWN_USE_WEBVIEW2 AND WIN32)
     target_link_directories(LgnReaderLib PUBLIC
         "${webview2_SOURCE_DIR}/build/native/x64"
     )
-    target_link_libraries(LgnReaderLib PUBLIC WebView2LoaderStatic.lib)
+    target_link_libraries(LgnReaderLib PUBLIC
+        WebView2LoaderStatic.lib
+        ole32
+        shlwapi
+        advapi32
+    )
 else()
     target_link_libraries(LgnReaderLib PUBLIC Qt6::WebEngineWidgets)
 endif()
 
 # ---------------------------------------------------------------------------
 # Application target
+# NOTE: resources/windown3000.rc MUST be attached directly to the executable
+# target (not LgnReaderLib static library), otherwise MSVC omits the icon
+# and VERSIONINFO resources from LgnReader.exe.
 # ---------------------------------------------------------------------------
 if(WIN32)
-    qt_add_executable(LgnReader WIN32 src/main.cpp)
+    qt_add_executable(LgnReader WIN32 src/main.cpp resources/windown3000.rc)
+    target_link_libraries(LgnReader PRIVATE LgnReaderLib shell32)
 else()
     qt_add_executable(LgnReader src/main.cpp)
+    target_link_libraries(LgnReader PRIVATE LgnReaderLib)
 endif()
-
-target_link_libraries(LgnReader PRIVATE LgnReaderLib)
 
 # ---------------------------------------------------------------------------
 # Install

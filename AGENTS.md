@@ -10,11 +10,11 @@ This file explains how an AI coding/desktop agent (Codex, Cursor, Claude Code, e
 1. Download `LgnReader-<version>-Windows-x64.zip` from GitHub Releases at `https://github.com/legion-factory/lgn-reader/releases`.
 2. Verify the SHA-256 checksum:
    ```powershell
-   Get-FileHash LgnReader-0.1.0-Windows-x64.zip -Algorithm SHA256
+   Get-FileHash LgnReader-0.2.0-Windows-x64.zip -Algorithm SHA256
    ```
 3. Extract into a user-writable directory, e.g. `%LOCALAPPDATA%\Programs\LgnReader`:
    ```powershell
-   Expand-Archive -Path LgnReader-0.1.0-Windows-x64.zip -DestinationPath "$env:LOCALAPPDATA\Programs\LgnReader" -Force
+   Expand-Archive -Path LgnReader-0.2.0-Windows-x64.zip -DestinationPath "$env:LOCALAPPDATA\Programs\LgnReader" -Force
    ```
 4. Run `install.ps1` inside the extracted folder (no admin rights required):
    ```powershell
@@ -35,6 +35,10 @@ LgnReader supports agent-friendly CLI flags:
 # Open a Markdown file directly in preview-only mode
 LgnReader.exe "C:\Users\alice\docs\report.md" --mode preview
 LgnReader.exe "C:\Users\alice\docs\report.md" --mode preview --minimal
+
+# Launch with configured Day or Night theme pair
+LgnReader.exe "C:\Users\alice\docs\report.md" --theme day
+LgnReader.exe "C:\Users\alice\docs\report.md" --theme night
 
 # Open in split or editor-only mode and jump straight to line 42
 LgnReader.exe "C:\Users\alice\docs\spec.md:42" --mode split
@@ -71,6 +75,7 @@ verticalInset=30
 lineSpacing=3.0
 syncScrolling=true
 autoReload=true
+vimMode=false
 
 [html]
 styleName=Solarized (Dark)
@@ -82,10 +87,20 @@ mermaid=false
 editorVisible=true
 previewVisible=true
 
+[Themes]
+dayEditorTheme=Solarized (Light)+
+dayPreviewTheme=Solarized (Light)
+nightEditorTheme=Solarized (Dark)+
+nightPreviewTheme=Solarized (Dark)
+
+[EasterEgg]
+mascot=auto
+
 [Shortcuts]
 toggleEditor=Ctrl+Shift+E
 togglePreview=Ctrl+Shift+P
 toggleMinimalUi=Ctrl+Shift+M
+toggleDayNight=Ctrl+Shift+T
 copyForAi=Ctrl+Shift+C
 preferences=Ctrl+,
 showShortcuts=F1

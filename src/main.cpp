@@ -7,6 +7,7 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <shobjidl.h>
 #include <cstdio>
 static void attachParentConsoleIfNeeded()
 {
@@ -26,12 +27,25 @@ int main(int argc, char *argv[])
     // Force the linker to include Qt resources from the static library.
     Q_INIT_RESOURCE(windown3000);
 
+#ifdef Q_OS_WIN
+    // Ensure Windows taskbar pins/groups LgnReader cleanly with its embedded .ico resource.
+    SetCurrentProcessExplicitAppUserModelID(L"LegionFactory.LgnReader");
+#endif
+
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("LgnReader"));
-    app.setApplicationVersion(QStringLiteral("0.1.0"));
+    app.setApplicationVersion(QStringLiteral("0.2.0"));
     app.setOrganizationName(QStringLiteral("LegionFactory"));
     app.setOrganizationDomain(QStringLiteral("legion-factory.dev"));
-    app.setWindowIcon(QIcon(QStringLiteral(":/icons/lgnreader.png")));
+
+    // Provide multi-size .ico + high-res .png so both title bar and taskbar look sharp.
+    QIcon appIcon(QStringLiteral(":/icons/lgnreader.ico"));
+    if (appIcon.isNull())
+        appIcon = QIcon(QStringLiteral(":/icons/lgnreader.png"));
+    app.setWindowIcon(appIcon);
+
+    // Use Fusion style consistently so themed window chrome renders cleanly in dark and light themes.
+    app.setStyle(QStringLiteral("Fusion"));
 
     CliOptions opts = Cli::parseArgs(app.arguments());
 
@@ -72,16 +86,9 @@ int main(int argc, char *argv[])
         return res.ok ? 0 : 1;
     }
 
-    // Apply dark-friendly Fusion style when using a dark editor theme
-    Preferences prefs;
-    if (prefs.editorStyleName().contains("Night", Qt::CaseInsensitive) ||
-        prefs.editorStyleName().contains("Dark", Qt::CaseInsensitive) ||
-        prefs.editorStyleName().contains("Tomorrow+", Qt::CaseInsensitive)) {
-        app.setStyle(QStringLiteral("Fusion"));
-    }
-
     MainWindow window;
     window.resize(1200, 800);
+    window.applyLaunchTheme(opts.theme);
     window.applyLaunchMode(opts.mode);
     window.applyLaunchMinimal(opts.minimal);
     window.show();
