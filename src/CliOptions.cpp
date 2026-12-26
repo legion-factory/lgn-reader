@@ -246,14 +246,6 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
         }
     }
 
-    // Check easter egg mascot mode
-    const QString mascot = prefs.easterEggMascot().trimmed().toLower();
-    if (mascot != QStringLiteral("auto") &&
-        mascot != QStringLiteral("always") &&
-        mascot != QStringLiteral("never")) {
-        res.warnings << QStringLiteral("EasterEgg/mascot '%1' is unrecognized (expected auto, always, or never).")
-                            .arg(prefs.easterEggMascot());
-    }
 
     // Check shortcuts
     const QList<QPair<QString, QString>> shortcuts = {
