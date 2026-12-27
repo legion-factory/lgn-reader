@@ -11,6 +11,6 @@ Future ideas approved by Andrei.
 - [x] **Optional Vim-lite editor mode:** Normal / Insert / Visual / Visual-Line modes, core motions & edits, search hooks, block cursor, status-bar indicator, Preferences toggle, and `ctest` unit tests.
 - [x] **Windows WebView2 build (`-DWINDOWN_USE_WEBVIEW2=ON`):** Lightweight Windows preview build replacing bundled QtWebEngine.
 
-## Future Ideas
+## Future Ideas (v0.3.0 candidates)
 
-- Check back after v0.2.0 testing for v0.3.0 scope.
+- [ ] **Format / align Markdown tables:** Align Markdown tables in the current file (column widths, pipes, and alignment markers) via a toolbar/menu button and a configurable keyboard shortcut. (Requested by Andrei, 2026-12-27)
