@@ -15,3 +15,4 @@ Future ideas approved by Andrei.
 
 - [ ] **Format / align Markdown tables:** Align Markdown tables in the current file (column widths, pipes, and alignment markers) via a toolbar/menu button and a configurable keyboard shortcut. (Requested by Andrei, 2026-12-27)
 - [ ] **Editor line numbers gutter:** Show IDE-style line numbers along the left gutter in edit mode (respecting active Day/Night theme colors, with a toggle option in Preferences if needed). (Requested by Andrei, 2026-12-27)
+- [ ] **Centered editor text column (wire `Limit editor width`):** Wire the existing Preferences settings (`editor/widthLimited` and `editor/maximumWidth`, currently saved in `Preferences` but unused by `Editor`) so that when enabled, the editor centers the text column horizontally with symmetric margins on wide/fullscreen windows (and stays compatible with the planned line-numbers gutter and window resize). (Requested by Andrei, 2026-12-27)
