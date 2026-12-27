@@ -14,3 +14,4 @@ Future ideas approved by Andrei.
 ## Future Ideas (v0.3.0 candidates)
 
 - [ ] **Format / align Markdown tables:** Align Markdown tables in the current file (column widths, pipes, and alignment markers) via a toolbar/menu button and a configurable keyboard shortcut. (Requested by Andrei, 2026-12-27)
+- [ ] **Editor line numbers gutter:** Show IDE-style line numbers along the left gutter in edit mode (respecting active Day/Night theme colors, with a toggle option in Preferences if needed). (Requested by Andrei, 2026-12-27)
