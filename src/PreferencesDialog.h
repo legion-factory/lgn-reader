@@ -56,6 +56,7 @@ private:
     QCheckBox *m_ensureNewline;
     QCheckBox *m_autoReload;
     QCheckBox *m_vimMode = nullptr;
+    QCheckBox *m_showLineNumbers = nullptr;
 
     // Markdown tab
     QCheckBox *m_extTables;
@@ -90,4 +91,5 @@ private:
     QKeySequenceEdit *m_keyShowShortcuts;
     QKeySequenceEdit *m_keyToggleMinimalUi;
     QKeySequenceEdit *m_keyToggleDayNight = nullptr;
+    QKeySequenceEdit *m_keyFormatTable = nullptr;
 };

@@ -5,11 +5,18 @@
 #include "MarkdownHighlighter.h"
 
 class Preferences;
+class QPaintEvent;
+class QResizeEvent;
+class QWheelEvent;
+class QContextMenuEvent;
+class QPropertyAnimation;
 
 namespace FakeVim::Internal {
 class FakeVimHandler;
 struct ExCommand;
 }
+
+class LineNumberArea;
 
 /// Markdown editor widget with syntax highlighting, auto-completion,
 /// bracket pairing, smart list continuation, and optional FakeVim mode.
@@ -44,6 +51,15 @@ public:
     void toggleItalic();
     void indentSelection();
     void unindentSelection();
+    void formatTableAtCursor();
+    void formatAllTables();
+
+    // Layout / gutter (also used by unit tests)
+    bool lineNumbersVisible() const { return m_lineNumbersVisible; }
+    int lineNumberAreaWidth() const;
+    int textColumnLeft() const { return m_textColumnLeft; }
+    int textColumnWidth() const { return m_textColumnWidth; }
+    void lineNumberAreaPaintEvent(QPaintEvent *event);
 
 signals:
     void wordCountChanged(int words, int chars);
@@ -56,6 +72,10 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void insertFromMimeData(const QMimeData *source) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private:
     void setupFakeVim();
@@ -75,10 +95,22 @@ private:
     void toggleWrap(const QString &before, const QString &after);
     void wrapSelection(const QString &before, const QString &after);
 
+    void updateEditorChrome();
+    void updateLineNumberArea(const QRect &rect, int dy);
+    void replaceDocumentTextPreservingUndo(const QString &text);
+    void applyLineSpacing();
+
     MarkdownHighlighter *m_highlighter;
     Preferences *m_prefs;
     QTimer *m_wordCountTimer;
     EditorTheme m_currentTheme;
+
+    LineNumberArea *m_lineNumberArea = nullptr;
+    bool m_lineNumbersVisible = true;
+    int m_textColumnLeft = 0;
+    int m_textColumnWidth = 0;
+    qreal m_appliedLineSpacing = -1.0;
+    QPropertyAnimation *m_scrollAnim = nullptr;
 
     // FakeVim state (nullptr when Vim mode is OFF -> zero key interception)
     FakeVim::Internal::FakeVimHandler *m_fakeVim = nullptr;

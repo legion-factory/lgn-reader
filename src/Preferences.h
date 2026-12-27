@@ -93,6 +93,9 @@ public:
     bool editorVimMode() const;
     void setEditorVimMode(bool enabled);
 
+    bool editorShowLineNumbers() const;
+    void setEditorShowLineNumbers(bool show);
+
     // -- Markdown extensions --
     bool extensionTables() const;
     void setExtensionTables(bool on);
@@ -220,6 +223,9 @@ public:
 
     QString shortcutToggleDayNight() const;
     void setShortcutToggleDayNight(const QString &seq);
+
+    QString shortcutFormatTable() const;
+    void setShortcutFormatTable(const QString &seq);
 
     void resetShortcutsToDefaults();
 

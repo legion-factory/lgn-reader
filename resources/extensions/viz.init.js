@@ -26,8 +26,10 @@
       doGraphviz(graphviz_engines[i]);
     }
   };
+  window.lgnInitGraphviz = init;
   if (typeof window.addEventListener != "undefined") {
     window.addEventListener("load", init, false);
+    document.addEventListener("lgn-preview-updated", init, false);
   } else {
     window.attachEvent("onload", init);
   }

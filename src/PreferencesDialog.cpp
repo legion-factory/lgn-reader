@@ -172,6 +172,7 @@ QWidget *PreferencesDialog::createEditorTab()
     m_syncScrolling = new QCheckBox(tr("Sync editor and preview scrolling"));
     m_autoReload = new QCheckBox(tr("Auto-reload file silently when modified externally"));
     m_vimMode = new QCheckBox(tr("Enable Vim mode (FakeVim)"));
+    m_showLineNumbers = new QCheckBox(tr("Show line numbers in the editor gutter"));
     m_completeMatching = new QCheckBox(tr("Auto-complete matching brackets and quotes"));
     m_autoIncrementLists = new QCheckBox(tr("Auto-increment numbered lists"));
     m_convertTabs = new QCheckBox(tr("Convert tabs to spaces"));
@@ -180,6 +181,7 @@ QWidget *PreferencesDialog::createEditorTab()
     behaviorLayout->addWidget(m_syncScrolling);
     behaviorLayout->addWidget(m_autoReload);
     behaviorLayout->addWidget(m_vimMode);
+    behaviorLayout->addWidget(m_showLineNumbers);
     behaviorLayout->addWidget(m_completeMatching);
     behaviorLayout->addWidget(m_autoIncrementLists);
     behaviorLayout->addWidget(m_convertTabs);
@@ -324,12 +326,16 @@ QWidget *PreferencesDialog::createShortcutsTab()
     m_keyCopyForAi = new QKeySequenceEdit;
     m_keyShowShortcuts = new QKeySequenceEdit;
     m_keyToggleMinimalUi = new QKeySequenceEdit;
+    m_keyToggleDayNight = new QKeySequenceEdit;
+    m_keyFormatTable = new QKeySequenceEdit;
 
     form->addRow(tr("Toggle Editor pane:"), m_keyToggleEditor);
     form->addRow(tr("Toggle Preview pane:"), m_keyTogglePreview);
     form->addRow(tr("Copy Context for AI:"), m_keyCopyForAi);
     form->addRow(tr("Keyboard Shortcuts sheet:"), m_keyShowShortcuts);
     form->addRow(tr("Toggle Minimal UI:"), m_keyToggleMinimalUi);
+    form->addRow(tr("Toggle Day / Night theme:"), m_keyToggleDayNight);
+    form->addRow(tr("Format Markdown table:"), m_keyFormatTable);
 
     auto *resetBtn = new QPushButton(tr("Reset to Defaults"));
     connect(resetBtn, &QPushButton::clicked, this, [this]() {
@@ -339,6 +345,7 @@ QWidget *PreferencesDialog::createShortcutsTab()
         m_keyShowShortcuts->setKeySequence(QKeySequence(QStringLiteral("F1")));
         m_keyToggleMinimalUi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+M")));
         m_keyToggleDayNight->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+T")));
+        m_keyFormatTable->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+A")));
     });
     form->addRow(QString(), resetBtn);
 
@@ -376,6 +383,7 @@ void PreferencesDialog::loadSettings()
     m_syncScrolling->setChecked(m_prefs->editorSyncScrolling());
     m_autoReload->setChecked(m_prefs->editorAutoReload());
     if (m_vimMode) m_vimMode->setChecked(m_prefs->editorVimMode());
+    if (m_showLineNumbers) m_showLineNumbers->setChecked(m_prefs->editorShowLineNumbers());
     if (m_dayEditorTheme) m_dayEditorTheme->setCurrentText(m_prefs->dayEditorTheme());
     if (m_dayPreviewTheme) m_dayPreviewTheme->setCurrentText(m_prefs->dayPreviewTheme());
     if (m_nightEditorTheme) m_nightEditorTheme->setCurrentText(m_prefs->nightEditorTheme());
@@ -421,6 +429,8 @@ void PreferencesDialog::loadSettings()
     m_keyToggleMinimalUi->setKeySequence(QKeySequence(m_prefs->shortcutToggleMinimalUi()));
     if (m_keyToggleDayNight)
         m_keyToggleDayNight->setKeySequence(QKeySequence(m_prefs->shortcutToggleDayNight()));
+    if (m_keyFormatTable)
+        m_keyFormatTable->setKeySequence(QKeySequence(m_prefs->shortcutFormatTable()));
     m_syncingThemes = false;
 }
 
@@ -441,6 +451,7 @@ void PreferencesDialog::applySettings()
     m_prefs->setEditorSyncScrolling(m_syncScrolling->isChecked());
     m_prefs->setEditorAutoReload(m_autoReload->isChecked());
     if (m_vimMode) m_prefs->setEditorVimMode(m_vimMode->isChecked());
+    if (m_showLineNumbers) m_prefs->setEditorShowLineNumbers(m_showLineNumbers->isChecked());
     if (m_dayEditorTheme) m_prefs->setDayEditorTheme(m_dayEditorTheme->currentText());
     if (m_dayPreviewTheme) m_prefs->setDayPreviewTheme(m_dayPreviewTheme->currentText());
     if (m_nightEditorTheme) m_prefs->setNightEditorTheme(m_nightEditorTheme->currentText());
@@ -491,4 +502,7 @@ void PreferencesDialog::applySettings()
     if (m_keyToggleDayNight)
         m_prefs->setShortcutToggleDayNight(
             m_keyToggleDayNight->keySequence().toString(QKeySequence::PortableText));
+    if (m_keyFormatTable)
+        m_prefs->setShortcutFormatTable(
+            m_keyFormatTable->keySequence().toString(QKeySequence::PortableText));
 }

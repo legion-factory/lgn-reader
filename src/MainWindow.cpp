@@ -127,7 +127,8 @@ MainWindow::MainWindow(QWidget *parent)
     setAcceptDrops(true);
 
     // Layout: editor | preview split inside a stacked widget (page 1 = Easter Egg)
-    if (m_prefs->editorOnRight()) {
+    m_editorOnRight = m_prefs->editorOnRight();
+    if (m_editorOnRight) {
         m_splitter->addWidget(m_preview);
         m_splitter->addWidget(m_editor);
     } else {
@@ -274,7 +275,9 @@ MainWindow::MainWindow(QWidget *parent)
     // Preferences changed (UI dialog or hot-reloaded settings.ini / themes/)
     connect(m_prefs, &Preferences::changed, this, [this]() {
         m_editor->applyPreferences();
+        applyEditorSide();
         applyChromeTheme();
+        applyPreviewChrome();
         m_document->renderNow();
         applyShortcuts();
         if (m_actToggleVimMode) {
@@ -295,6 +298,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     applyChromeTheme();
+    applyPreviewChrome();
     updateVimModeIndicator();
     updateStatusBarVisibility();
     m_prefs->startWatchingConfig();
@@ -525,11 +529,21 @@ void MainWindow::onTextChanged()
 void MainWindow::onHtmlReady(const QString &html)
 {
     m_syncingScroll = true;
+    applyPreviewChrome();
+
+    qreal restore = m_lastPreviewScroll;
+    if (m_prefs->editorSyncScrolling()) {
+        QScrollBar *sb = m_editor->verticalScrollBar();
+        if (sb->maximum() > 0)
+            restore = static_cast<qreal>(sb->value()) / sb->maximum();
+    }
+    m_lastPreviewScroll = restore;
+    m_preview->setScrollPosition(restore);
     m_preview->setHtml(html);
 
-    QTimer::singleShot(80, this, [this]() {
-        m_preview->setScrollPosition(m_lastPreviewScroll);
-        QTimer::singleShot(50, this, [this]() {
+    QTimer::singleShot(40, this, [this, restore]() {
+        m_preview->setScrollPosition(restore);
+        QTimer::singleShot(40, this, [this]() {
             m_syncingScroll = false;
         });
     });
@@ -558,6 +572,7 @@ void MainWindow::onEditorScrollChanged()
             QScrollBar *sb = m_editor->verticalScrollBar();
             if (sb->maximum() > 0) {
                 qreal fraction = static_cast<qreal>(sb->value()) / sb->maximum();
+                m_lastPreviewScroll = fraction;
                 m_preview->setScrollPosition(fraction);
             }
             m_syncingScroll = false;
@@ -746,6 +761,11 @@ void MainWindow::createActions()
     m_actToggleVimMode->setToolTip(tr("Toggle Vim Mode (FakeVim)"));
     connect(m_actToggleVimMode, &QAction::toggled, this, &MainWindow::onToggleVimMode);
 
+    m_actFormatTable = new QAction(tr("Format &Table"), this);
+    connect(m_actFormatTable, &QAction::triggered, this, &MainWindow::onFormatTable);
+    m_actFormatAllTables = new QAction(tr("Format &All Tables"), this);
+    connect(m_actFormatAllTables, &QAction::triggered, this, &MainWindow::onFormatAllTables);
+
     m_actNew = new QAction(tr("&New"), this);
     m_actNew->setShortcut(QKeySequence::New);
     connect(m_actNew, &QAction::triggered, this, &MainWindow::onNew);
@@ -779,7 +799,8 @@ void MainWindow::createActions()
     for (QAction *act : {m_actToggleEditor, m_actTogglePreview, m_actCopyForAi,
                          m_actShowShortcuts, m_actToggleMinimalUi, m_actToggleDayNight,
                          m_actNew, m_actOpen, m_actSave, m_actSaveAs,
-                         m_actFind, m_actQuit, m_actPrefs}) {
+                         m_actFind, m_actQuit, m_actPrefs, m_actFormatTable,
+                         m_actFormatAllTables}) {
         registerWindowShortcut(act);
     }
 }
@@ -800,6 +821,7 @@ void MainWindow::applyShortcuts()
     QString shKey = m_prefs->shortcutShowShortcuts();
     QString minKey = m_prefs->shortcutToggleMinimalUi();
     QString dnKey  = m_prefs->shortcutToggleDayNight();
+    QString tableKey = m_prefs->shortcutFormatTable();
 
     if (m_actToggleEditor) {
         m_actToggleEditor->setShortcut(QKeySequence(edKey));
@@ -824,6 +846,10 @@ void MainWindow::applyShortcuts()
     if (m_actToggleDayNight) {
         m_actToggleDayNight->setShortcut(QKeySequence(dnKey));
         m_actToggleDayNight->setToolTip(tr("Toggle Day / Night Theme (%1)").arg(dnKey));
+    }
+    if (m_actFormatTable) {
+        m_actFormatTable->setShortcut(QKeySequence(tableKey));
+        m_actFormatTable->setToolTip(tr("Format Markdown table (%1)").arg(tableKey));
     }
     if (m_layoutToggleEditorAct) {
         m_layoutToggleEditorAct->setText(tr("Toggle Editor (%1)").arg(edKey));
@@ -867,6 +893,9 @@ void MainWindow::createMenus()
     editMenu->addAction(tr("Select &All"), m_editor, &QPlainTextEdit::selectAll, QKeySequence::SelectAll);
     editMenu->addSeparator();
     editMenu->addAction(m_actFind);
+    editMenu->addSeparator();
+    editMenu->addAction(m_actFormatTable);
+    editMenu->addAction(m_actFormatAllTables);
 
     // Format menu
     QMenu *formatMenu = menuBar()->addMenu(tr("F&ormat"));
@@ -900,6 +929,9 @@ void MainWindow::createMenus()
     formatMenu->addAction(tr("Insert &Code Block"), m_editor, [this]() {
         m_editor->textCursor().insertText("```\n\n```");
     });
+    formatMenu->addSeparator();
+    formatMenu->addAction(m_actFormatTable);
+    formatMenu->addAction(m_actFormatAllTables);
 
     // View menu
     QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
@@ -1027,6 +1059,8 @@ void MainWindow::createToolBar()
     }), "image")->setToolTip(tr("Image"));
     toolbar->addSeparator();
 
+    toolbar->addAction(m_actFormatTable);
+    m_actFormatTable->setToolTip(tr("Format Markdown table"));
     tagIcon(toolbar->addAction(icon("copyhtml"), tr("Copy HTML"), [this]() {
         QString html = m_document->renderer()->renderToHtml(m_document->markdown());
         QApplication::clipboard()->setText(html);
@@ -1099,17 +1133,21 @@ void MainWindow::createStatusBar()
     updateStatusBarVisibility();
 }
 
+bool MainWindow::statusBarShouldBeVisible(bool minimalUi, bool vimEnabled, bool showWordCount)
+{
+    if (minimalUi)
+        return vimEnabled;
+    return vimEnabled || showWordCount;
+}
+
 void MainWindow::updateStatusBarVisibility()
 {
-    if (m_minimalUi) {
-        statusBar()->hide();
-        return;
-    }
-    const bool showWords = m_prefs->editorShowWordCount();
     const bool showVim = m_prefs->editorVimMode();
+    const bool showWords = m_prefs->editorShowWordCount() && !m_minimalUi;
     if (m_wordCountLabel)
         m_wordCountLabel->setVisible(showWords);
-    if (showWords || showVim)
+
+    if (statusBarShouldBeVisible(m_minimalUi, showVim, m_prefs->editorShowWordCount()))
         statusBar()->show();
     else
         statusBar()->hide();
@@ -1267,6 +1305,9 @@ void MainWindow::applyChromeTheme()
         "  padding: 2px 10px;"
         "  font-size: 11px;"
         "}"
+        "QStatusBar QLabel#vimModeLabel, QStatusBar QLabel#vimStatusDataLabel {"
+        "  background: transparent;"
+        "}"
     ).arg(
         bg.name(),
         surface.name(),
@@ -1348,6 +1389,38 @@ void MainWindow::onToggleVimMode(bool enabled)
 {
     if (m_prefs->editorVimMode() != enabled)
         m_prefs->setEditorVimMode(enabled);
+    updateStatusBarVisibility();
+    updateVimModeIndicator();
+}
+
+void MainWindow::onFormatTable()
+{
+    m_editor->formatTableAtCursor();
+}
+
+void MainWindow::onFormatAllTables()
+{
+    m_editor->formatAllTables();
+}
+
+void MainWindow::applyEditorSide()
+{
+    const bool onRight = m_prefs->editorOnRight();
+    if (onRight == m_editorOnRight && m_splitter->indexOf(m_editor) >= 0)
+        return;
+    m_editorOnRight = onRight;
+    if (onRight)
+        m_splitter->insertWidget(0, m_preview);
+    else
+        m_splitter->insertWidget(0, m_editor);
+}
+
+void MainWindow::applyPreviewChrome()
+{
+    if (!m_preview || !m_document || !m_document->renderer())
+        return;
+    m_preview->setStyleKey(m_document->renderer()->previewStyleKey());
+    m_preview->setPreviewBackground(m_document->renderer()->previewBackgroundColor());
 }
 
 void MainWindow::onToggleEditor()
@@ -1395,7 +1468,7 @@ void MainWindow::applyMinimalUi()
         m_toolbar->setVisible(!m_minimalUi);
 
     if (m_minimalUi) {
-        statusBar()->hide();
+        updateStatusBarVisibility();
         if (m_minimalHint) {
             QString minKey = m_prefs->shortcutToggleMinimalUi();
             QString shKey = m_prefs->shortcutShowShortcuts();

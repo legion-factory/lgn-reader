@@ -255,6 +255,7 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
         {QStringLiteral("Shortcuts/showShortcuts"), prefs.shortcutShowShortcuts()},
         {QStringLiteral("Shortcuts/toggleMinimalUi"), prefs.shortcutToggleMinimalUi()},
         {QStringLiteral("Shortcuts/toggleDayNight"),  prefs.shortcutToggleDayNight()},
+        {QStringLiteral("Shortcuts/formatTable"),     prefs.shortcutFormatTable()},
     };
     QMap<QString, QString> seen;
     for (const auto &item : shortcuts) {

@@ -3,19 +3,129 @@
 
 #include <QDesktopServices>
 #include <QHideEvent>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPalette>
 #include <QPointer>
 #include <QResizeEvent>
 #include <QShowEvent>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVBoxLayout>
+
+#ifdef WINDOWN_USE_WEBVIEW2
+#include <WebView2.h>
+#else
+#include <QWebEngineView>
+#include <QWebEnginePage>
+#endif
+
+QString PreviewWidget::jsStringLiteral(const QString &text)
+{
+    QJsonArray arr;
+    arr.append(text);
+    const QByteArray json = QJsonDocument(arr).toJson(QJsonDocument::Compact);
+    // ["..."] -> "..."
+    return QString::fromUtf8(json.mid(1, json.size() - 2));
+}
+
+QString PreviewWidget::extractContentHtml(const QString &html) const
+{
+    const QString open = QStringLiteral("<div id=\"lgn-content\">");
+    const int start = html.indexOf(open);
+    if (start < 0)
+        return html;
+    const int contentStart = start + open.size();
+    const int end = html.indexOf(QStringLiteral("</div>"), contentStart);
+    // Prefer the wrapper close that sits immediately before </body> scripts.
+    const int bodyEnd = html.lastIndexOf(QStringLiteral("</body>"));
+    int close = html.lastIndexOf(QStringLiteral("</div>"), bodyEnd > 0 ? bodyEnd : html.size());
+    if (close < contentStart)
+        close = end;
+    if (close < contentStart)
+        return html.mid(contentStart);
+    return html.mid(contentStart, close - contentStart);
+}
+
+void PreviewWidget::handleCustomUrl(const QUrl &url)
+{
+    if (url.scheme() == QStringLiteral("x-windown-checkbox") &&
+        url.host() == QStringLiteral("toggle")) {
+        emit checkboxToggled(url.path().mid(1).toInt());
+        return;
+    }
+    if (url.scheme() == QStringLiteral("x-windown-scroll")) {
+        bool ok = false;
+        const qreal fraction = url.path().mid(1).toDouble(&ok);
+        if (ok) {
+            m_scrollFraction = fraction;
+            emit scrollPositionChanged(fraction);
+        }
+        return;
+    }
+    if (url.scheme() == QStringLiteral("x-windown-navigate")) {
+        QString payload = QUrl::fromPercentEncoding(url.path().mid(1).toUtf8());
+        const QUrlQuery query(url);
+        const QString pos = query.queryItemValue(QStringLiteral("pos"));
+        if (!pos.isEmpty())
+            payload += QChar(0x1F) + pos;
+        if (!payload.isEmpty())
+            emit textDoubleClicked(payload);
+    }
+}
+
+void PreviewWidget::setStyleKey(const QString &key)
+{
+    if (m_styleKey != key) {
+        m_styleKey = key;
+        m_pageReady = false;
+    }
+}
+
+void PreviewWidget::setPreviewBackground(const QColor &color)
+{
+    if (color.isValid())
+        m_background = color;
+    applyBackground();
+}
+
+void PreviewWidget::applyBackground()
+{
+    setAutoFillBackground(true);
+    QPalette pal = palette();
+    pal.setColor(QPalette::Window, m_background);
+    pal.setColor(QPalette::Base, m_background);
+    setPalette(pal);
+    setStyleSheet(QStringLiteral("background-color: %1;").arg(m_background.name()));
+
+#ifdef WINDOWN_USE_WEBVIEW2
+    if (m_controller) {
+        Microsoft::WRL::ComPtr<ICoreWebView2Controller2> controller2;
+        if (SUCCEEDED(m_controller.As(&controller2)) && controller2) {
+            COREWEBVIEW2_COLOR c;
+            c.A = 255;
+            c.R = static_cast<BYTE>(m_background.red());
+            c.G = static_cast<BYTE>(m_background.green());
+            c.B = static_cast<BYTE>(m_background.blue());
+            controller2->put_DefaultBackgroundColor(c);
+        }
+    }
+#else
+    if (m_webView && m_webView->page())
+        m_webView->page()->setBackgroundColor(m_background);
+#endif
+}
+
+void PreviewWidget::restoreScrollAfterLoad()
+{
+    setScrollPosition(m_scrollFraction);
+}
 
 #ifdef WINDOWN_USE_WEBVIEW2
 // =========================================================================
 // WebView2 implementation (Windows)
 // =========================================================================
-#include <WebView2.h>
 #include <QGuiApplication>
 #include <windows.h>
 
@@ -24,6 +134,7 @@ PreviewWidget::PreviewWidget(Preferences *prefs, QWidget *parent)
     , m_prefs(prefs)
 {
     setAttribute(Qt::WA_NativeWindow, true);
+    applyBackground();
     // Skip WebView2 HWND initialization under headless offscreen CI test platform.
     if (QGuiApplication::platformName().compare(QStringLiteral("offscreen"), Qt::CaseInsensitive) != 0) {
         initWebView();
@@ -61,13 +172,13 @@ void PreviewWidget::initWebView()
                             if (!guard->m_webview)
                                 return S_OK;
 
-                            // Match current widget bounds and visibility
+                            guard->applyBackground();
+
                             RECT bounds;
                             GetClientRect(guard->m_hwnd, &bounds);
                             guard->m_controller->put_Bounds(bounds);
                             guard->m_controller->put_IsVisible(guard->isVisible() ? TRUE : FALSE);
 
-                            // Inject selection tracking & double-click bridge on every document
                             const wchar_t *bridgeScript =
                                 L"document.addEventListener('selectionchange', function() {"
                                 L"  var s = window.getSelection ? window.getSelection().toString() : '';"
@@ -76,10 +187,14 @@ void PreviewWidget::initWebView()
                                 L"document.addEventListener('dblclick', function() {"
                                 L"  var s = window.getSelection ? window.getSelection().toString().trim() : '';"
                                 L"  if (s) window.chrome.webview.postMessage(JSON.stringify({type: 'dblclick', text: s}));"
-                                L"});";
+                                L"});"
+                                L"window.addEventListener('scroll', function() {"
+                                L"  var maxS = document.documentElement.scrollHeight - document.documentElement.clientHeight;"
+                                L"  var pos = maxS > 0 ? document.documentElement.scrollTop / maxS : 0;"
+                                L"  window.chrome.webview.postMessage(JSON.stringify({type: 'scroll', position: pos}));"
+                                L"}, {passive: true});";
                             guard->m_webview->AddScriptToExecuteOnDocumentCreated(bridgeScript, nullptr);
 
-                            // Handle messages from JS (scroll sync, selection, double-click)
                             guard->m_webview->add_WebMessageReceived(
                                 Microsoft::WRL::Callback<ICoreWebView2WebMessageReceivedEventHandler>(
                                     [guard](ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) -> HRESULT {
@@ -100,15 +215,15 @@ void PreviewWidget::initWebView()
                                                     if (!t.isEmpty())
                                                         emit guard->textDoubleClicked(t);
                                                 } else if (type == QStringLiteral("scroll")) {
-                                                    emit guard->scrollPositionChanged(
-                                                        obj.value(QStringLiteral("position")).toDouble());
+                                                    guard->m_scrollFraction =
+                                                        obj.value(QStringLiteral("position")).toDouble();
+                                                    emit guard->scrollPositionChanged(guard->m_scrollFraction);
                                                 }
                                             }
                                         }
                                         return S_OK;
                                     }).Get(), nullptr);
 
-                            // Handle navigation for checkbox toggles and external http(s) links
                             guard->m_webview->add_NavigationStarting(
                                 Microsoft::WRL::Callback<ICoreWebView2NavigationStartingEventHandler>(
                                     [guard](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
@@ -120,10 +235,11 @@ void PreviewWidget::initWebView()
                                         QString url = QString::fromWCharArray(uri);
                                         CoTaskMemFree(uri);
 
-                                        if (url.startsWith(QStringLiteral("x-windown-checkbox://toggle/"))) {
+                                        if (url.startsWith(QStringLiteral("x-windown-checkbox://")) ||
+                                            url.startsWith(QStringLiteral("x-windown-scroll://")) ||
+                                            url.startsWith(QStringLiteral("x-windown-navigate://"))) {
                                             args->put_Cancel(TRUE);
-                                            int idx = url.mid(28).toInt();
-                                            emit guard->checkboxToggled(idx);
+                                            guard->handleCustomUrl(QUrl(url));
                                         } else if (url.startsWith(QStringLiteral("http://")) ||
                                                    url.startsWith(QStringLiteral("https://"))) {
                                             args->put_Cancel(TRUE);
@@ -132,7 +248,17 @@ void PreviewWidget::initWebView()
                                         return S_OK;
                                     }).Get(), nullptr);
 
-                            // Flush any HTML queued while WebView2 was initializing
+                            guard->m_webview->add_NavigationCompleted(
+                                Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
+                                    [guard](ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *) -> HRESULT {
+                                        if (!guard)
+                                            return S_OK;
+                                        guard->m_pageReady = true;
+                                        guard->restoreScrollAfterLoad();
+                                        emit guard->loadFinished();
+                                        return S_OK;
+                                    }).Get(), nullptr);
+
                             if (guard->m_hasPendingHtml) {
                                 guard->m_hasPendingHtml = false;
                                 guard->m_webview->NavigateToString(
@@ -175,14 +301,42 @@ void PreviewWidget::hideEvent(QHideEvent *event)
         m_controller->put_IsVisible(FALSE);
 }
 
-void PreviewWidget::setHtml(const QString &html, const QUrl &)
+void PreviewWidget::loadFullPage(const QString &html, const QUrl &)
 {
-    m_selectedText.clear();
+    m_pageReady = false;
     if (m_webview) {
         m_webview->NavigateToString(html.toStdWString().c_str());
     } else {
         m_pendingHtml = html;
         m_hasPendingHtml = true;
+    }
+}
+
+void PreviewWidget::patchContent(const QString &html)
+{
+    const QString content = extractContentHtml(html);
+    const QString script = QStringLiteral(
+        "(function(inner){"
+        "  var y = window.pageYOffset || document.documentElement.scrollTop || 0;"
+        "  var cur = document.getElementById('lgn-content');"
+        "  if (!cur) return false;"
+        "  cur.innerHTML = inner;"
+        "  if (window.lgnRefreshPreview) window.lgnRefreshPreview();"
+        "  window.scrollTo(0, y);"
+        "  return true;"
+        "})(%1)").arg(jsStringLiteral(content));
+    runJavaScript(script);
+}
+
+void PreviewWidget::setHtml(const QString &html, const QUrl &baseUrl)
+{
+    m_selectedText.clear();
+    m_lastHtml = html;
+    applyBackground();
+    if (m_pageReady && m_webview) {
+        patchContent(html);
+    } else {
+        loadFullPage(html, baseUrl);
     }
 }
 
@@ -202,6 +356,7 @@ void PreviewWidget::requestScrollPosition()
 
 void PreviewWidget::setScrollPosition(qreal fraction)
 {
+    m_scrollFraction = fraction;
     runJavaScript(QStringLiteral(
         "var maxS = document.documentElement.scrollHeight - document.documentElement.clientHeight;"
         "if (maxS > 0) document.documentElement.scrollTop = %1 * maxS;")
@@ -252,23 +407,29 @@ public:
 
 signals:
     void checkboxToggled(int index);
+    void customUrlRequested(const QUrl &url);
 
 protected:
     bool acceptNavigationRequest(const QUrl &url, NavigationType type, bool isMainFrame) override
     {
-        if (url.scheme() == QStringLiteral("x-windown-checkbox")) {
-            if (url.host() == QStringLiteral("toggle")) {
-                int idx = url.path().mid(1).toInt();
-                emit checkboxToggled(idx);
-            }
+        Q_UNUSED(type);
+        Q_UNUSED(isMainFrame);
+        if (url.scheme() == QStringLiteral("x-windown-checkbox") ||
+            url.scheme() == QStringLiteral("x-windown-scroll") ||
+            url.scheme() == QStringLiteral("x-windown-navigate")) {
+            emit customUrlRequested(url);
             return false;
         }
-        if (type == NavigationTypeLinkClicked) {
-            if (url.scheme() == QStringLiteral("http") ||
-                url.scheme() == QStringLiteral("https") ||
-                url.scheme() == QStringLiteral("mailto")) {
-                QDesktopServices::openUrl(url);
-                return false;
+        if (url.scheme() == QStringLiteral("http") ||
+            url.scheme() == QStringLiteral("https") ||
+            url.scheme() == QStringLiteral("mailto")) {
+            if (type == NavigationTypeLinkClicked || url.scheme() != QStringLiteral("mailto")) {
+                if (url.scheme() == QStringLiteral("http") ||
+                    url.scheme() == QStringLiteral("https") ||
+                    url.scheme() == QStringLiteral("mailto")) {
+                    QDesktopServices::openUrl(url);
+                    return false;
+                }
             }
         }
         return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
@@ -290,11 +451,19 @@ PreviewWidget::PreviewWidget(Preferences *prefs, QWidget *parent)
     settings->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
     settings->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
     settings->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, true);
+    settings->setAttribute(QWebEngineSettings::ScrollAnimatorEnabled, true);
 
     layout->addWidget(m_webView);
+    applyBackground();
 
-    connect(page, &PreviewPage::checkboxToggled,
-            this, &PreviewWidget::checkboxToggled);
+    connect(page, &PreviewPage::customUrlRequested,
+            this, &PreviewWidget::handleCustomUrl);
+
+    connect(m_webView, &QWebEngineView::loadFinished, this, [this](bool) {
+        m_pageReady = true;
+        restoreScrollAfterLoad();
+        emit loadFinished();
+    });
 
     connect(m_webView, &QWebEngineView::urlChanged, this, [this](const QUrl &url) {
         if (url.scheme() == QStringLiteral("http") || url.scheme() == QStringLiteral("https")) {
@@ -327,9 +496,37 @@ void PreviewWidget::hideEvent(QHideEvent *event)
     QWidget::hideEvent(event);
 }
 
+void PreviewWidget::loadFullPage(const QString &html, const QUrl &baseUrl)
+{
+    m_pageReady = false;
+    m_webView->setHtml(html, baseUrl);
+}
+
+void PreviewWidget::patchContent(const QString &html)
+{
+    const QString content = extractContentHtml(html);
+    const QString script = QStringLiteral(
+        "(function(inner){"
+        "  var y = window.pageYOffset || document.documentElement.scrollTop || 0;"
+        "  var cur = document.getElementById('lgn-content');"
+        "  if (!cur) return false;"
+        "  cur.innerHTML = inner;"
+        "  if (window.lgnRefreshPreview) window.lgnRefreshPreview();"
+        "  window.scrollTo(0, y);"
+        "  return true;"
+        "})(%1)").arg(jsStringLiteral(content));
+    runJavaScript(script);
+}
+
 void PreviewWidget::setHtml(const QString &html, const QUrl &baseUrl)
 {
-    m_webView->setHtml(html, baseUrl);
+    m_lastHtml = html;
+    applyBackground();
+    if (m_pageReady && m_webView) {
+        patchContent(html);
+    } else {
+        loadFullPage(html, baseUrl);
+    }
 }
 
 void PreviewWidget::runJavaScript(const QString &script)
@@ -344,12 +541,14 @@ void PreviewWidget::requestScrollPosition()
             "document.documentElement.scrollTop / "
             "(document.documentElement.scrollHeight - document.documentElement.clientHeight)"),
         [this](const QVariant &result) {
-            emit scrollPositionChanged(result.toReal());
+            m_scrollFraction = result.toReal();
+            emit scrollPositionChanged(m_scrollFraction);
         });
 }
 
 void PreviewWidget::setScrollPosition(qreal fraction)
 {
+    m_scrollFraction = fraction;
     runJavaScript(QStringLiteral(
         "document.documentElement.scrollTop = %1 * "
         "(document.documentElement.scrollHeight - document.documentElement.clientHeight);")

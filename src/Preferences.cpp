@@ -286,6 +286,7 @@ PREF_BOOL("editor/convertTabs",      editorConvertTabs,      setEditorConvertTab
 PREF_BOOL("editor/ensureNewline",    editorEnsuresNewlineAtEndOfFile, setEditorEnsuresNewlineAtEndOfFile, true)
 PREF_BOOL("editor/autoReload",       editorAutoReload,       setEditorAutoReload,       true)
 PREF_BOOL("editor/vimMode",          editorVimMode,          setEditorVimMode,          false)
+PREF_BOOL("editor/showLineNumbers",  editorShowLineNumbers,  setEditorShowLineNumbers,  true)
 
 // -- Markdown extensions ---------------------------------------------------
 PREF_BOOL("markdown/tables",         extensionTables,         setExtensionTables,         true)
@@ -473,6 +474,7 @@ bool Preferences::toggleDayNightTheme()
 
 PREF_STRING("Shortcuts/toggleMinimalUi", shortcutToggleMinimalUi, setShortcutToggleMinimalUi, "Ctrl+Shift+M")
 PREF_STRING("Shortcuts/toggleDayNight",  shortcutToggleDayNight,  setShortcutToggleDayNight,  "Ctrl+Shift+T")
+PREF_STRING("Shortcuts/formatTable",     shortcutFormatTable,     setShortcutFormatTable,     "Ctrl+Shift+A")
 
 void Preferences::resetShortcutsToDefaults()
 {
@@ -483,6 +485,7 @@ void Preferences::resetShortcutsToDefaults()
     m_settings.setValue("Shortcuts/showShortcuts", QStringLiteral("F1"));
     m_settings.setValue("Shortcuts/toggleMinimalUi", QStringLiteral("Ctrl+Shift+M"));
     m_settings.setValue("Shortcuts/toggleDayNight",  QStringLiteral("Ctrl+Shift+T"));
+    m_settings.setValue("Shortcuts/formatTable",     QStringLiteral("Ctrl+Shift+A"));
     m_settings.sync();
     emit changed();
 }

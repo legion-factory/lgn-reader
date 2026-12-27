@@ -97,7 +97,9 @@ set(LGNREADER_SOURCES
     src/Document.h              src/Document.cpp
     src/EasterEggWidget.h       src/EasterEggWidget.cpp
     src/Editor.h                src/Editor.cpp
+    src/EditorLayout.h          src/EditorLayout.cpp
     src/FindReplaceDialog.h     src/FindReplaceDialog.cpp
+    src/MarkdownTableFormatter.h src/MarkdownTableFormatter.cpp
     src/MainWindow.h            src/MainWindow.cpp
     src/MarkdownHighlighter.h   src/MarkdownHighlighter.cpp
     src/MarkdownRenderer.h      src/MarkdownRenderer.cpp
@@ -217,4 +219,6 @@ if(WINDOWN_BUILD_TESTS)
     lgnreader_add_test(test_editor             tests/test_editor.cpp)
     lgnreader_add_test(test_find_replace       tests/test_find_replace.cpp)
     lgnreader_add_test(test_lgn_features       tests/test_lgn_features.cpp)
+    lgnreader_add_test(test_table_formatter    tests/test_table_formatter.cpp)
+    lgnreader_add_test(test_ui_features        tests/test_ui_features.cpp)
 endif()

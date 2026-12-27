@@ -271,7 +271,7 @@ TEST(LgnPreferencesTest, LegacyEasterEggMascotKeyIsIgnoredCleanly) {
     ASSERT_TRUE(dir.isValid());
     QFile ini(dir.path() + "/settings.ini");
     ASSERT_TRUE(ini.open(QIODevice::WriteOnly | QIODevice::Text));
-    ini.write("[EasterEgg]\nmascot=never\n\n[Editor]\nvimMode=true\n");
+    ini.write("[EasterEgg]\nmascot=never\n\n[editor]\nvimMode=true\n");
     ini.close();
 
     Preferences p(dir.path());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QString>
 #include <QUrl>
 #include <QWidget>
@@ -25,9 +26,12 @@ public:
     ~PreviewWidget() override;
 
     void setHtml(const QString &html, const QUrl &baseUrl = QUrl());
+    void setStyleKey(const QString &key);
+    void setPreviewBackground(const QColor &color);
     void runJavaScript(const QString &script);
     void requestScrollPosition();
     void setScrollPosition(qreal fraction);
+    qreal scrollPosition() const { return m_scrollFraction; }
     void printToPdf(const QString &filePath);
     QString selectedText() const;
 
@@ -36,6 +40,7 @@ signals:
     void scrollPositionChanged(qreal fraction);
     void textDoubleClicked(const QString &text);
     void pdfExportFinished(bool success);
+    void loadFinished();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -44,8 +49,21 @@ protected:
 
 private:
     void initWebView();
+    void applyBackground();
+    void loadFullPage(const QString &html, const QUrl &baseUrl);
+    void patchContent(const QString &html);
+    QString extractContentHtml(const QString &html) const;
+    static QString jsStringLiteral(const QString &text);
+    void handleCustomUrl(const QUrl &url);
+    void restoreScrollAfterLoad();
 
     Preferences *m_prefs;
+    QString m_styleKey;
+    QString m_lastHtml;
+    QColor m_background{Qt::white};
+    qreal m_scrollFraction = 0.0;
+    bool m_pageReady = false;
+    bool m_pendingPatch = false;
 
 #ifdef WINDOWN_USE_WEBVIEW2
     HWND m_hwnd = nullptr;
