@@ -175,6 +175,38 @@ html h5,
 html h6 {
   color: #b58900;
 }
+html table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 0 0 20px;
+  background-color: #fdf6e3;
+}
+html thead {
+  background-color: #eee8d5;
+}
+html th,
+html td {
+  border: 1px solid #93a1a1;
+  padding: 6px 12px;
+  text-align: left;
+  vertical-align: top;
+  color: #657b83;
+}
+html th {
+  background-color: #eee8d5;
+  color: #b58900;
+  font-weight: bold;
+  border-color: #93a1a1;
+}
+html tbody tr:nth-child(odd) {
+  background-color: #fdf6e3;
+}
+html tbody tr:nth-child(even) {
+  background-color: #eee8d5;
+}
 kbd {
   display: inline-block;
   padding: 3px 5px;

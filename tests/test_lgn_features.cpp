@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTextStream>
 
@@ -213,6 +214,77 @@ TEST(RendererTest, SolarizedDarkCssIsInjected) {
     QString html = renderer.renderFullPage("# Hello\n\nSolarized preview", "t");
     EXPECT_TRUE(html.contains("<style>"));
     EXPECT_TRUE(html.contains("002b36")) << html.left(500).toStdString();
+}
+
+static QString loadBuiltInPreviewCss(const QString &themeName) {
+    QFile file(QStringLiteral(":/styles/%1.css").arg(themeName));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromUtf8(file.readAll());
+}
+
+static bool cssHasSelector(const QString &css, const QString &selector) {
+    const QRegularExpression re(
+        QStringLiteral(R"((^|[\s,{>+~])%1\b)").arg(QRegularExpression::escape(selector)));
+    return css.contains(re);
+}
+
+TEST(RendererTest, SolarizedCssIncludesTableRules) {
+    const QString dark = loadBuiltInPreviewCss(QStringLiteral("Solarized (Dark)"));
+    const QString light = loadBuiltInPreviewCss(QStringLiteral("Solarized (Light)"));
+    ASSERT_FALSE(dark.isEmpty());
+    ASSERT_FALSE(light.isEmpty());
+
+    for (const QString &css : {dark, light}) {
+        EXPECT_TRUE(cssHasSelector(css, QStringLiteral("table"))) << css.toStdString();
+        EXPECT_TRUE(cssHasSelector(css, QStringLiteral("thead"))) << css.toStdString();
+        EXPECT_TRUE(cssHasSelector(css, QStringLiteral("th"))) << css.toStdString();
+        EXPECT_TRUE(cssHasSelector(css, QStringLiteral("td"))) << css.toStdString();
+        EXPECT_TRUE(css.contains(QStringLiteral("border-collapse: collapse")));
+        EXPECT_TRUE(css.contains(QStringLiteral("padding: 6px 12px")));
+        EXPECT_TRUE(css.contains(QStringLiteral("overflow-x: auto")));
+        EXPECT_TRUE(css.contains(QStringLiteral("max-width: 100%")));
+        EXPECT_TRUE(css.contains(QStringLiteral("nth-child")));
+    }
+
+    EXPECT_TRUE(dark.contains(QStringLiteral("#002b36")));
+    EXPECT_TRUE(dark.contains(QStringLiteral("#073642")));
+    EXPECT_TRUE(dark.contains(QStringLiteral("#586e75")));
+    EXPECT_TRUE(dark.contains(QStringLiteral("#094656")));
+    EXPECT_TRUE(dark.contains(QStringLiteral("#93a1a1")) || dark.contains(QStringLiteral("#b58900")));
+
+    EXPECT_TRUE(light.contains(QStringLiteral("#fdf6e3")));
+    EXPECT_TRUE(light.contains(QStringLiteral("#eee8d5")));
+    EXPECT_TRUE(light.contains(QStringLiteral("#93a1a1")));
+}
+
+TEST(RendererTest, BuiltInPreviewThemesIncludeTableRules) {
+    for (const QString &theme : Preferences::builtInPreviewThemes()) {
+        const QString css = loadBuiltInPreviewCss(theme);
+        ASSERT_FALSE(css.isEmpty()) << theme.toStdString();
+        EXPECT_TRUE(cssHasSelector(css, QStringLiteral("table"))) << theme.toStdString();
+        EXPECT_TRUE(cssHasSelector(css, QStringLiteral("th"))) << theme.toStdString();
+        EXPECT_TRUE(cssHasSelector(css, QStringLiteral("td"))) << theme.toStdString();
+    }
+}
+
+TEST(RendererTest, SolarizedPreviewInjectsTableCss) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    Preferences prefs(dir.path());
+    prefs.setHtmlStyleName("Solarized (Dark)");
+    MarkdownRenderer renderer(&prefs);
+    const QString md = QStringLiteral(
+        "| Name | Value |\n"
+        "| --- | --- |\n"
+        "| alpha | 1 |\n"
+        "| beta | 2 |\n");
+    const QString html = renderer.renderFullPage(md, "tables");
+    EXPECT_TRUE(html.contains(QStringLiteral("<table"))) << html.toStdString();
+    EXPECT_TRUE(html.contains(QStringLiteral("<th"))) << html.toStdString();
+    EXPECT_TRUE(html.contains(QStringLiteral("<td"))) << html.toStdString();
+    EXPECT_TRUE(html.contains(QStringLiteral("border-collapse: collapse")));
+    EXPECT_TRUE(html.contains(QStringLiteral("#073642")));
 }
 
 
