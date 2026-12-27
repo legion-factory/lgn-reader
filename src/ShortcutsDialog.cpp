@@ -31,6 +31,8 @@ ShortcutsDialog::ShortcutsDialog(Preferences *prefs, QWidget *parent)
         {tr("Show Keyboard Shortcuts"),     prefs->shortcutShowShortcuts()},
         {tr("Toggle Minimal UI"),           prefs->shortcutToggleMinimalUi()},
         {tr("Toggle Day / Night Theme"),    prefs->shortcutToggleDayNight()},
+        {tr("Format Markdown Table"),       prefs->shortcutFormatTable()},
+        {tr("Format All Markdown Tables"),  tr("(via Edit menu / context menu)")},
         {tr("New Document"),                QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText)},
         {tr("Open File"),                   QKeySequence(QKeySequence::Open).toString(QKeySequence::NativeText)},
         {tr("Save File"),                   QKeySequence(QKeySequence::Save).toString(QKeySequence::NativeText)},

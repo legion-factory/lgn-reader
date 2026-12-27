@@ -11,9 +11,11 @@ Document::Document(Preferences *prefs, QObject *parent)
     , m_prefs(prefs)
     , m_renderer(new MarkdownRenderer(prefs, this))
 {
-    // Debounced render timer (50ms)
+    // Debounced render timer. 50ms re-rendered on nearly every keystroke and
+    // forced a full preview navigation; 180ms keeps typing on the UI thread
+    // while still feeling live.
     m_renderTimer.setSingleShot(true);
-    m_renderTimer.setInterval(50);
+    m_renderTimer.setInterval(180);
     connect(&m_renderTimer, &QTimer::timeout, this, &Document::renderNow);
 
     // File watcher for external changes

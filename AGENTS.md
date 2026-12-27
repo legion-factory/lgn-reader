@@ -73,6 +73,9 @@ fontSize=14
 horizontalInset=15
 verticalInset=30
 lineSpacing=3.0
+widthLimited=false
+maximumWidth=800
+showLineNumbers=true
 syncScrolling=true
 autoReload=true
 vimMode=false
@@ -101,6 +104,7 @@ toggleDayNight=Ctrl+Shift+T
 copyForAi=Ctrl+Shift+C
 preferences=Ctrl+,
 showShortcuts=F1
+formatTable=Ctrl+Shift+A
 ```
 
 After editing `settings.ini`, always verify with:

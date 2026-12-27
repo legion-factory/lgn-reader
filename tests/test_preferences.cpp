@@ -49,6 +49,14 @@ TEST_F(PreferencesTest, DefaultMaximumWidth) {
     EXPECT_EQ(prefs->editorMaximumWidth(), 800);
 }
 
+TEST_F(PreferencesTest, DefaultShowLineNumbers) {
+    EXPECT_TRUE(prefs->editorShowLineNumbers());
+}
+
+TEST_F(PreferencesTest, DefaultFormatTableShortcut) {
+    EXPECT_EQ(prefs->shortcutFormatTable(), "Ctrl+Shift+A");
+}
+
 TEST_F(PreferencesTest, DefaultEditorOnRight) {
     EXPECT_FALSE(prefs->editorOnRight());
 }

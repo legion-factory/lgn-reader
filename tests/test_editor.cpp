@@ -339,6 +339,18 @@ TEST_F(EditorTest, FakeVimExCommandsEmitSignals) {
     EXPECT_EQ(spySaveClose.count(), 1);
 }
 
+TEST_F(EditorTest, FormatTableAtCursorAlignsMarkdown) {
+    editor->setPlainText("| A | BB |\n|---|---|\n| 1 | 2 |\n");
+    QTextCursor cur = editor->textCursor();
+    cur.movePosition(QTextCursor::Start);
+    editor->setTextCursor(cur);
+    editor->formatTableAtCursor();
+    const QStringList lines = editor->toPlainText().split('\n');
+    ASSERT_GE(lines.size(), 3);
+    EXPECT_EQ(lines.at(0).size(), lines.at(1).size());
+    EXPECT_EQ(lines.at(0).size(), lines.at(2).size());
+}
+
 TEST_F(EditorTest, FakeVimToggleOffRestoresNormalEditing) {
     prefs->setEditorVimMode(true);
     editor->applyPreferences();

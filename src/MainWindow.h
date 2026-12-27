@@ -35,6 +35,10 @@ public:
     void applyLaunchMinimal(bool minimal);
     void applyLaunchTheme(LaunchTheme theme);
 
+    /// Status bar stays visible in Minimal/Zen mode when Vim is active so the
+    /// command line (`:`, `/`, pending keys, mode) remains reachable.
+    static bool statusBarShouldBeVisible(bool minimalUi, bool vimEnabled, bool showWordCount);
+
 protected:
     void closeEvent(QCloseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
@@ -75,6 +79,10 @@ private:
     void onToggleMinimalUi();
     void onToggleDayNight();
     void onToggleVimMode(bool enabled);
+    void onFormatTable();
+    void onFormatAllTables();
+    void applyEditorSide();
+    void applyPreviewChrome();
     void onEditorScrollChanged();
     void onPreviewScrollChanged(qreal fraction);
     void onCheckboxToggled(int index);
@@ -111,6 +119,8 @@ private:
     QAction *m_actToggleMinimalUi = nullptr;
     QAction *m_actToggleDayNight = nullptr;
     QAction *m_actToggleVimMode = nullptr;
+    QAction *m_actFormatTable = nullptr;
+    QAction *m_actFormatAllTables = nullptr;
     QAction *m_actNew = nullptr;
     QAction *m_actOpen = nullptr;
     QAction *m_actSave = nullptr;
@@ -122,6 +132,7 @@ private:
     QAction *m_layoutTogglePreviewAct = nullptr;
 
     // State
+    bool m_editorOnRight = false;
     bool m_editorVisible = true;
     bool m_previewVisible = true;
     bool m_modeOverridden = false;

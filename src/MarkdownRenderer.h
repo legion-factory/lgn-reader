@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QObject>
 #include <QString>
 
@@ -30,6 +31,13 @@ public:
     /// Returns the modified markdown string.
     static QString toggleCheckbox(const QString &markdown, int index);
 
+    /// Background color parsed from the active preview CSS (falls back to white).
+    QColor previewBackgroundColor() const;
+
+    /// Fingerprint of preview chrome (theme + enabled extensions). A change
+    /// requires a full page reload; otherwise the preview can patch the DOM.
+    QString previewStyleKey() const;
+
 signals:
     void rendered(const QString &html);
 
@@ -39,6 +47,11 @@ private:
     unsigned int hoedownExtensions() const;
     unsigned int hoedownHtmlFlags() const;
     QString stripFrontMatter(const QString &markdown) const;
+    QString applySmartyPants(const QString &markdown) const;
+    QString postProcessHtml(const QString &html, const QString &markdown) const;
+    QString renderTaskLists(const QString &html) const;
+    QString renderTableOfContents(const QString &markdown) const;
+    QString addCodeLineNumbers(const QString &html) const;
 
     Preferences *m_prefs;
 };

@@ -289,6 +289,51 @@ TEST_F(MarkdownRendererTest, FullPageContainsTitle) {
 TEST_F(MarkdownRendererTest, FullPageContainsBody) {
     QString html = renderer->renderFullPage("**bold**");
     EXPECT_TRUE(html.contains("<strong>bold</strong>"));
+    EXPECT_TRUE(html.contains("id=\"lgn-content\""));
+}
+
+TEST_F(MarkdownRendererTest, TaskListCheckboxMarkupWhenEnabled) {
+    prefs->setHtmlTaskList(true);
+    renderer = new MarkdownRenderer(prefs);
+    QString html = renderer->renderToHtml("- [ ] todo\n- [x] done");
+    EXPECT_TRUE(html.contains("task-list-item")) << html.toStdString();
+    EXPECT_TRUE(html.contains("data-checkbox-index=\"0\""));
+    EXPECT_TRUE(html.contains("data-checkbox-index=\"1\""));
+}
+
+TEST_F(MarkdownRendererTest, TableOfContentsWhenEnabled) {
+    prefs->setHtmlRendersTOC(true);
+    renderer = new MarkdownRenderer(prefs);
+    QString html = renderer->renderToHtml("# Title\n\n## Section");
+    EXPECT_TRUE(html.contains("lgn-toc")) << html.toStdString();
+    EXPECT_TRUE(html.contains("Title"));
+    EXPECT_TRUE(html.contains("Section"));
+}
+
+TEST_F(MarkdownRendererTest, CodeLineNumbersWhenEnabled) {
+    prefs->setHtmlLineNumbers(true);
+    prefs->setExtensionFencedCode(true);
+    renderer = new MarkdownRenderer(prefs);
+    QString html = renderer->renderToHtml("```\nalpha\nbeta\n```");
+    EXPECT_TRUE(html.contains("lgn-line-numbers")) << html.toStdString();
+    EXPECT_TRUE(html.contains("lgn-ln"));
+}
+
+TEST_F(MarkdownRendererTest, GraphvizScriptsWhenEnabled) {
+    prefs->setHtmlGraphviz(true);
+    renderer = new MarkdownRenderer(prefs);
+    QString html = renderer->renderFullPage("```dot\ndigraph { a -> b }\n```");
+    EXPECT_TRUE(html.contains("lgnInitGraphviz") || html.contains("graphviz")) << html.right(400).toStdString();
+}
+
+TEST_F(MarkdownRendererTest, SmartyPantsWhenEnabled) {
+    prefs->setExtensionSmartyPants(true);
+    renderer = new MarkdownRenderer(prefs);
+    QString html = renderer->renderToHtml("He said \"hello\" -- really");
+    EXPECT_TRUE(html.contains(QStringLiteral("&ldquo;")) || html.contains(QChar(0x201C))
+                || html.contains(QStringLiteral("&#8220;"))) << html.toStdString();
+    EXPECT_TRUE(html.contains(QStringLiteral("&ndash;")) || html.contains(QChar(0x2013))
+                || html.contains(QStringLiteral("&#8211;"))) << html.toStdString();
 }
 
 TEST_F(MarkdownRendererTest, ExportOmitsLiveScripts) {
@@ -318,6 +363,7 @@ TEST_F(MarkdownRendererTest, MathJaxScriptsExcludedWhenDisabled) {
 
 // Main for Qt event loop
 int main(int argc, char **argv) {
+    Q_INIT_RESOURCE(windown3000);
     QCoreApplication app(argc, argv);
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
