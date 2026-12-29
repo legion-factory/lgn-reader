@@ -22,3 +22,9 @@ Future ideas approved by Andrei.
 
 ## Future Ideas (v0.3.0 candidates)
 
+- [ ] **Setting to turn off the Welcome document (requested by Andrey 29.12.2026, it now gets in the way):**
+  - Add a setting (e.g. `general/showWelcome`, default `true` for new users) in `settings.ini`; when `false`, a new or empty window opens a blank document instead of the "Welcome to LgnReader" text (`src/MainWindow.cpp`, welcome block around line 202).
+  - Expose it in the Settings dialog as a checkbox «Показывать приветственный текст» / "Show Welcome document".
+  - AI agents must be able to change it the same way as other settings: document the key in `AGENTS.md` and the settings skill, pick it up via config hot-reload, and validate it in `--check-config`.
+  - Acceptance: switching the setting off (by UI or by editing `settings.ini`) stops the Welcome text on the next new document without restart; opening a `.md` file is unaffected.
+
