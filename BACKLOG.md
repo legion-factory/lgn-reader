@@ -27,11 +27,11 @@ Future ideas approved by Andrei.
   - Expose it in the Settings dialog as a checkbox «Показывать приветственный текст» / "Show Welcome document".
   - AI agents must be able to change it the same way as other settings: document the key in `AGENTS.md` and the settings skill, pick it up via config hot-reload, and validate it in `--check-config`.
   - Acceptance: switching the setting off (by UI or by editing `settings.ini`) stops the Welcome text on the next new document without restart; opening a `.md` file is unaffected.
-- [ ] **Copy/paste with the system clipboard in Vim mode (requested by Andrey 29.12.2026):**
+- [ ] **Paste from the system clipboard in Vim mode (requested by Andrey 29.12.2026):**
   - Problem: in Vim mode `Ctrl+V` is visual block and `Ctrl+C` is Esc, so there is no convenient way to paste text copied in another app.
   - `Ctrl+Shift+V` is free: bind it to "Paste from system clipboard" in every mode (in Normal mode paste after the cursor, in Insert mode at the cursor, in Visual mode replace the selection). Make it a customizable `Shortcuts/paste` key.
-  - `Ctrl+Shift+C` is already taken by Copy for AI. Proposed copy binding: `Ctrl+Insert` (classic Windows, not used by Vim), plus `Shift+Insert` as a second paste binding; a customizable `Shortcuts/copy` key. Open question for Andrey: keep Copy for AI on `Ctrl+Shift+C`, or move it (e.g. `Ctrl+Alt+C`) and give `Ctrl+Shift+C` to plain copy.
+  - Decision (Andrey, 29.12.2026): no separate plain-copy shortcut; `Ctrl+Shift+C` stays Copy for AI, copying works as it does today. `Shift+Insert` may be added as a second paste binding.
   - Make Vim registers `"+` / `"*` (`"+y`, `"+p`) work with the system clipboard in FakeVim, and consider an option `clipboard=unnamed` so plain `y`/`p` use it.
   - Agents can change the bindings through `settings.ini`; document them in `AGENTS.md`, the F1 cheat sheet and `--check-config` (conflict detection).
-  - Acceptance: text copied in a browser pastes with `Ctrl+Shift+V` in Normal, Insert and Visual modes; copied text from LgnReader pastes in another app; existing shortcuts are unaffected.
+  - Acceptance: text copied in a browser pastes with `Ctrl+Shift+V` in Normal, Insert and Visual modes; existing shortcuts are unaffected.
 
