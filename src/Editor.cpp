@@ -937,3 +937,163 @@ void Editor::updateEditorChrome()
 
     if (m_lineNumberArea) {
         m_lineNumberArea->setVisible(m_lineNumbersVisible && gutter > 0);
+        // Sit immediately left of the text column so a centered width limit
+        // keeps the gutter attached to the text instead of the window edge.
+        const int gutterX = qMax(0, layout.leftMargin - gutter);
+        m_lineNumberArea->setGeometry(gutterX, 0, gutter, height());
+        m_lineNumberArea->raise();
+    }
+}
+
+void Editor::updateLineNumberArea(const QRect &rect, int dy)
+{
+    if (!m_lineNumberArea || !m_lineNumbersVisible)
+        return;
+    if (dy)
+        m_lineNumberArea->scroll(0, dy);
+    else
+        m_lineNumberArea->update(0, rect.y(), m_lineNumberArea->width(), rect.height());
+}
+
+void Editor::lineNumberAreaPaintEvent(QPaintEvent *event)
+{
+    if (!m_lineNumbersVisible)
+        return;
+
+    QPainter painter(m_lineNumberArea);
+    const QColor bg = m_currentTheme.background.isValid()
+        ? m_currentTheme.background
+        : palette().color(QPalette::Base);
+    const QColor fg = m_currentTheme.foreground.isValid()
+        ? m_currentTheme.foreground
+        : palette().color(QPalette::Text);
+    const bool isDark = bg.lightnessF() < 0.5;
+    const QColor gutterBg = isDark ? bg.lighter(112) : bg.darker(104);
+    QColor numberFg = fg;
+    numberFg.setAlpha(isDark ? 200 : 190);
+    const QColor currentFg = isDark ? fg.lighter(130) : fg.darker(140);
+
+    painter.fillRect(event->rect(), gutterBg);
+
+    QTextBlock block = firstVisibleBlock();
+    int blockNumber = block.blockNumber();
+    int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
+    int bottom = top + qRound(blockBoundingRect(block).height());
+    const int current = textCursor().blockNumber();
+
+    painter.setFont(font());
+    while (block.isValid() && top <= event->rect().bottom()) {
+        if (block.isVisible() && bottom >= event->rect().top()) {
+            painter.setPen(blockNumber == current ? currentFg : numberFg);
+            painter.drawText(0, top, m_lineNumberArea->width() - 6,
+                             fontMetrics().height(),
+                             Qt::AlignRight | Qt::AlignVCenter,
+                             QString::number(blockNumber + 1));
+        }
+        block = block.next();
+        top = bottom;
+        bottom = top + qRound(blockBoundingRect(block).height());
+        ++blockNumber;
+    }
+}
+
+void Editor::applyLineSpacing()
+{
+    if (!m_prefs)
+        return;
+    const qreal spacing = m_prefs->editorLineSpacing();
+    if (qFuzzyCompare(m_appliedLineSpacing + 1.0, spacing + 1.0) && m_appliedLineSpacing >= 0.0)
+        return;
+
+    blockSignals(true);
+    QTextBlockFormat blockFmt;
+    blockFmt.setLineHeight(spacing, QTextBlockFormat::LineDistanceHeight);
+    QTextCursor cur = textCursor();
+    cur.select(QTextCursor::Document);
+    cur.mergeBlockFormat(blockFmt);
+    blockSignals(false);
+    m_appliedLineSpacing = spacing;
+}
+
+void Editor::replaceDocumentTextPreservingUndo(const QString &text)
+{
+    if (toPlainText() == text)
+        return;
+    QTextCursor cur = textCursor();
+    const int pos = cur.position();
+    cur.beginEditBlock();
+    cur.select(QTextCursor::Document);
+    cur.insertText(text);
+    cur.endEditBlock();
+    const int maxPos = qMax(0, document()->characterCount() - 1);
+    cur.setPosition(qMin(pos, maxPos));
+    setTextCursor(cur);
+}
+
+void Editor::formatTableAtCursor()
+{
+    const int line = textCursor().blockNumber();
+    replaceDocumentTextPreservingUndo(
+        MarkdownTableFormatter::formatTableAtLine(toPlainText(), line));
+}
+
+void Editor::formatAllTables()
+{
+    replaceDocumentTextPreservingUndo(
+        MarkdownTableFormatter::formatAllTables(toPlainText()));
+}
+
+void Editor::resizeEvent(QResizeEvent *event)
+{
+    QPlainTextEdit::resizeEvent(event);
+    updateEditorChrome();
+}
+
+void Editor::changeEvent(QEvent *event)
+{
+    QPlainTextEdit::changeEvent(event);
+    if (event->type() == QEvent::FontChange)
+        updateEditorChrome();
+}
+
+void Editor::wheelEvent(QWheelEvent *event)
+{
+    QScrollBar *sb = verticalScrollBar();
+    if (!sb || sb->maximum() <= 0) {
+        QPlainTextEdit::wheelEvent(event);
+        return;
+    }
+
+    int pixelDelta = event->pixelDelta().y();
+    if (pixelDelta == 0) {
+        const int angle = event->angleDelta().y();
+        if (angle == 0) {
+            QPlainTextEdit::wheelEvent(event);
+            return;
+        }
+        // Convert wheel notches into a pixel distance based on line height.
+        pixelDelta = (angle / 120) * qMax(24, fontMetrics().height() * 3);
+    }
+
+    const int target = qBound(sb->minimum(), sb->value() - pixelDelta, sb->maximum());
+    if (m_scrollAnim) {
+        if (m_scrollAnim->state() == QAbstractAnimation::Running)
+            m_scrollAnim->stop();
+        m_scrollAnim->setStartValue(sb->value());
+        m_scrollAnim->setEndValue(target);
+        m_scrollAnim->start();
+    } else {
+        sb->setValue(target);
+    }
+    event->accept();
+}
+
+void Editor::contextMenuEvent(QContextMenuEvent *event)
+{
+    QMenu *menu = createStandardContextMenu();
+    menu->addSeparator();
+    menu->addAction(tr("Format table"), this, &Editor::formatTableAtCursor);
+    menu->addAction(tr("Format all tables"), this, &Editor::formatAllTables);
+    menu->exec(event->globalPos());
+    delete menu;
+}
