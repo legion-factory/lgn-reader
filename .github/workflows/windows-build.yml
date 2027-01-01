@@ -105,6 +105,7 @@ jobs:
           Copy-Item README.md deploy\
           Copy-Item install.ps1 deploy\
           Copy-Item uninstall.ps1 deploy\
+          Copy-Item txt-association.ps1 deploy\
           New-Item -ItemType Directory -Path deploy\skills\show-markdown -Force | Out-Null
           Copy-Item skills\show-markdown\SKILL.md deploy\skills\show-markdown\
           $zipName = "LgnReader-$ver-Windows-x64.zip"

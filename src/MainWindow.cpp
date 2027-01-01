@@ -396,7 +396,7 @@ void MainWindow::onSaveAs()
 {
     QString path = QFileDialog::getSaveFileName(this,
         tr("Save Markdown File"), m_document->fileName(),
-        tr("Markdown Files (*.md);;All Files (*)"));
+        tr("Markdown Files (*.md);;Text Files (*.txt);;All Files (*)"));
     if (!path.isEmpty())
         m_document->saveAs(path);
 }
@@ -538,6 +538,7 @@ void MainWindow::onHtmlReady(const QString &html)
 
 void MainWindow::updateTitle()
 {
+    m_editor->setPlainTextMode(m_document->isPlainText());
     setWindowTitle(QStringLiteral("%1 — LgnReader").arg(m_document->title()));
 }
 

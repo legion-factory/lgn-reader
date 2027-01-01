@@ -70,6 +70,10 @@ QString MarkdownRenderer::stripFrontMatter(const QString &markdown) const
 // ---------------------------------------------------------------------------
 QString MarkdownRenderer::renderToHtml(const QString &markdown) const
 {
+    if (m_plainText) {
+        return QStringLiteral("<pre class=\"lgn-plain-text\" style=\"white-space: pre-wrap; overflow-wrap: anywhere;\">%1</pre>")
+            .arg(markdown.toHtmlEscaped());
+    }
     QString processed = stripFrontMatter(markdown);
     QByteArray utf8 = processed.toUtf8();
 

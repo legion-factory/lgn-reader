@@ -2,6 +2,8 @@
 #include <QCoreApplication>
 #include <QSignalSpy>
 #include <QTemporaryFile>
+#include <QTemporaryDir>
+#include <QFile>
 #include <QTextStream>
 #include "Document.h"
 #include "Preferences.h"
@@ -247,6 +249,35 @@ TEST_F(DocumentTest, HtmlReadySignal) {
     doc->setMarkdown("test");
     doc->renderNow();
     EXPECT_GE(spy.count(), 1);
+}
+
+TEST_F(DocumentTest, TextFilesRenderAsLiteralPlainText) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QString txt = dir.filePath("notes.TXT");
+    const QString content = "# Heading\n**bold** <script>alert(1)<\/script>\n\n  indented";
+    {
+        QFile f(txt);
+        ASSERT_TRUE(f.open(QIODevice::WriteOnly));
+        f.write(content.toUtf8());
+    }
+    ASSERT_TRUE(doc->open(txt));
+    EXPECT_TRUE(doc->isPlainText());
+    EXPECT_EQ(doc->markdown(), content);
+    EXPECT_TRUE(doc->html().contains("lgn-plain-text"));
+    EXPECT_TRUE(doc->html().contains("# Heading"));
+    EXPECT_TRUE(doc->html().contains("&lt;script&gt;"));
+    EXPECT_FALSE(doc->html().contains("<h1>Heading</h1>"));
+
+    ASSERT_TRUE(doc->saveAs(dir.filePath("notes.md")));
+    EXPECT_FALSE(doc->isPlainText());
+    EXPECT_TRUE(doc->html().contains("<h1>Heading</h1>"));
+
+    ASSERT_TRUE(doc->open(txt));
+    doc->startNew("# New");
+    doc->renderNow();
+    EXPECT_FALSE(doc->isPlainText());
+    EXPECT_TRUE(doc->html().contains("<h1>New</h1>"));
 }
 
 int main(int argc, char **argv) {

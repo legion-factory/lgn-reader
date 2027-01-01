@@ -236,8 +236,20 @@ void Editor::keyPressEvent(QKeyEvent *event)
     QPlainTextEdit::keyPressEvent(event);
 }
 
+void Editor::setPlainTextMode(bool plain)
+{
+    m_plainTextMode = plain;
+    m_highlighter->setPlainText(plain);
+}
+
 void Editor::handleReturn()
 {
+    if (m_plainTextMode) {
+        QTextCursor cur = textCursor();
+        cur.insertText(QStringLiteral("\n"));
+        setTextCursor(cur);
+        return;
+    }
     QTextCursor cur = textCursor();
     QString line = cur.block().text();
 
@@ -456,7 +468,7 @@ void Editor::wrapSelection(const QString &before, const QString &after)
 void Editor::insertFromMimeData(const QMimeData *source)
 {
     // Smart paste: if clipboard contains a URL and there's a selection, make a link
-    if (source->hasText() && textCursor().hasSelection()) {
+    if (!m_plainTextMode && source->hasText() && textCursor().hasSelection()) {
         QString text = source->text().trimmed();
         static QRegularExpression urlRe(R"(^https?://.+)");
         if (urlRe.match(text).hasMatch()) {

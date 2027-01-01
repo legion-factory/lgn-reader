@@ -34,6 +34,8 @@ public:
     int charCount() const;
 
     MarkdownHighlighter *highlighter() const { return m_highlighter; }
+    void setPlainTextMode(bool plain);
+    bool isPlainTextMode() const { return m_plainTextMode; }
     const EditorTheme &currentTheme() const { return m_currentTheme; }
 
     // FakeVim mode API
@@ -117,6 +119,7 @@ private:
 
     LineNumberArea *m_lineNumberArea = nullptr;
     bool m_lineNumbersVisible = true;
+    bool m_plainTextMode = false;
     int m_textColumnLeft = 0;
     int m_textColumnWidth = 0;
     qreal m_appliedLineSpacing = -1.0;

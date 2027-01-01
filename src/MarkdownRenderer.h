@@ -17,6 +17,7 @@ public:
 
     /// Convert raw Markdown text to an HTML body fragment.
     QString renderToHtml(const QString &markdown) const;
+    void setPlainText(bool plain) { m_plainText = plain; }
 
     /// Wrap the body HTML in the full page template (CSS, JS, etc.).
     QString wrapInTemplate(const QString &bodyHtml, const QString &title = QString()) const;
@@ -54,4 +55,5 @@ private:
     QString addCodeLineNumbers(const QString &html) const;
 
     Preferences *m_prefs;
+    bool m_plainText = false;
 };

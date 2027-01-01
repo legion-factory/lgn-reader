@@ -4,6 +4,7 @@ Future ideas approved by Andrei.
 
 ## Completed in v0.2.1
 
+- [x] **`.txt` file association:** Setup associates `.txt` files by default (`associatetxt`, checked), and `install.ps1` does the same for the ZIP (`-SkipTxtFileAssoc`, `-AssociateTxt`). LgnReader appears in **Open with** even when Windows `UserChoice` keeps another default app. Uninstall restores the previous association. `.txt` files open as plain text and preview as escaped literal text.
 - [x] **Editor line numbers alignment:** Line numbers are mapped from viewport coordinates into the gutter, accounting for the vertical inset and frame. The gutter repaints correctly after scrolling and layout changes; pixel-based regression tests cover insets, document margins, font sizes, wrapped lines, scrolling, width limiting, current-line highlighting, and Minimal/Zen mode.
 
 ## Completed in v0.2.0

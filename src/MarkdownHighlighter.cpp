@@ -89,8 +89,20 @@ void MarkdownHighlighter::applyRule(const QString &text, const Rule &rule)
     }
 }
 
+void MarkdownHighlighter::setPlainText(bool plain)
+{
+    if (m_plainText == plain)
+        return;
+    m_plainText = plain;
+    rehighlight();
+}
+
 void MarkdownHighlighter::highlightBlock(const QString &text)
 {
+    if (m_plainText) {
+        setCurrentBlockState(-1);
+        return;
+    }
     // Apply single-line rules
     for (const Rule &rule : m_rules)
         applyRule(text, rule);

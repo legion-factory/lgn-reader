@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 #include <QApplication>
+#include <QFile>
+#include <QTextLayout>
 #include <QImage>
 #include <QPainter>
 #include <QPixmap>
@@ -324,6 +326,54 @@ TEST_F(LineNumbersTest, AlignsInMinimalMode) {
             expectAligned(ed);
         }
         ed->document()->setModified(false);
+    }
+    if (hadEnv)
+        qputenv("LGNREADER_CONFIG_DIR", oldEnv);
+    else
+        qunsetenv("LGNREADER_CONFIG_DIR");
+}
+
+TEST(PlainTextEditorTest, OpensTextFilesWithoutMarkdownFormatting) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const bool hadEnv = qEnvironmentVariableIsSet("LGNREADER_CONFIG_DIR");
+    const QByteArray oldEnv = qgetenv("LGNREADER_CONFIG_DIR");
+    qputenv("LGNREADER_CONFIG_DIR", dir.path().toUtf8());
+    {
+        const QString txt = dir.filePath("notes.txt");
+        const QString md = dir.filePath("notes.md");
+        for (const QString &path : {txt, md}) {
+            QFile f(path);
+            ASSERT_TRUE(f.open(QIODevice::WriteOnly));
+            f.write("# Heading\n- item");
+        }
+        {
+            MainWindow window;
+            Editor *ed = window.findChild<Editor *>();
+            ASSERT_NE(ed, nullptr);
+            window.openFile(md);
+            EXPECT_FALSE(ed->isPlainTextMode());
+            ed->highlighter()->rehighlight();
+            EXPECT_FALSE(ed->document()->firstBlock().layout()->formats().isEmpty());
+
+            window.openFile(txt);
+            EXPECT_TRUE(ed->isPlainTextMode());
+            EXPECT_EQ(ed->toPlainText(), "# Heading\n- item");
+            ed->highlighter()->rehighlight();
+            EXPECT_TRUE(ed->document()->firstBlock().layout()->formats().isEmpty());
+
+            window.openFile(md);
+            EXPECT_FALSE(ed->isPlainTextMode());
+            ed->highlighter()->rehighlight();
+            EXPECT_FALSE(ed->document()->firstBlock().layout()->formats().isEmpty());
+        }
+        Preferences prefs(dir.path());
+        Editor editor(&prefs);
+        editor.setPlainTextMode(true);
+        editor.setPlainText("- item");
+        editor.moveCursor(QTextCursor::End);
+        QTest::keyClick(&editor, Qt::Key_Return);
+        EXPECT_EQ(editor.toPlainText(), "- item\n");
     }
     if (hadEnv)
         qputenv("LGNREADER_CONFIG_DIR", oldEnv);

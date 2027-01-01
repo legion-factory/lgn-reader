@@ -43,10 +43,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "addtopath"; Description: "Add LgnReader to your user PATH (recommended for CLI & AI agents)"; GroupDescription: "System Integration:"
 Name: "associatemd"; Description: "Associate .md and .markdown files with LgnReader"; GroupDescription: "File Associations:"
+Name: "associatetxt"; Description: "Associate .txt files with LgnReader"; GroupDescription: "File Associations:"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 Source: "..\deploy\*"; DestDir: "{app}"; Excludes: "install.ps1,uninstall.ps1"; Flags: ignoreversion recursesubdirs createallsubdirs
+
 
 [Icons]
 ; Placed directly in user Start Menu Programs so Flow Launcher and Windows Search find "lgn" immediately
@@ -74,6 +76,24 @@ Filename: "{app}\LgnReader.exe"; Description: "{cm:LaunchProgram,LgnReader}"; Fl
 [Code]
 const
   EnvironmentKey = 'Environment';
+
+procedure RunTxtAssociation(const Action: String);
+var
+  PowerShell, Script, Params: String;
+  ResultCode: Integer;
+begin
+  Script := ExpandConstant('{app}\txt-association.ps1');
+  PowerShell := ExpandConstant('{win}\System32\WindowsPowerShell\v1.0\powershell.exe');
+  if IsWin64 and not Is64BitInstallMode then
+    PowerShell := ExpandConstant('{win}\Sysnative\WindowsPowerShell\v1.0\powershell.exe');
+  Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script + '" -Action ' + Action;
+  if Action = 'Install' then
+    Params := Params + ' -ExePath "' + ExpandConstant('{app}\LgnReader.exe') + '"';
+  if not Exec(PowerShell, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    RaiseException('Could not start Windows PowerShell to update the .txt file association.');
+  if ResultCode <> 0 then
+    RaiseException('Could not update the .txt file association. PowerShell exit code: ' + IntToStr(ResultCode));
+end;
 
 function NormalizePathEntry(const S: string): string;
 var
@@ -177,10 +197,15 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
     AddToUserPath(ExpandConstant('{app}'));
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('associatetxt') then
+    RunTxtAssociation('Install');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if (CurUninstallStep = usUninstall) and
+     RegKeyExists(HKCU, 'Software\LegionFactory\LgnReaderTxtAssociation') then
+    RunTxtAssociation('Uninstall');
   if CurUninstallStep = usPostUninstall then
     RemoveFromUserPath(ExpandConstant('{app}'));
 end;

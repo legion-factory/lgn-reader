@@ -4,6 +4,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QFileInfo>
 #include <QTextStream>
 
 Document::Document(Preferences *prefs, QObject *parent)
@@ -93,9 +94,12 @@ bool Document::saveAs(const QString &filePath)
     out << text;
     file.close();
 
+    const bool wasPlainText = isPlainText();
     m_filePath = filePath;
     m_fileWatcher.addPath(filePath);
     setModified(false);
+    if (wasPlainText != isPlainText())
+        renderNow();
     emit titleChanged(title());
     return true;
 }
@@ -135,8 +139,14 @@ void Document::renderLater()
     m_renderTimer.start();
 }
 
+bool Document::isPlainText() const
+{
+    return QFileInfo(m_filePath).suffix().compare(QStringLiteral("txt"), Qt::CaseInsensitive) == 0;
+}
+
 void Document::renderNow()
 {
+    m_renderer->setPlainText(isPlainText());
     m_renderTimer.stop();
     m_html = m_renderer->renderFullPage(m_markdown, fileName());
     emit htmlReady(m_html);

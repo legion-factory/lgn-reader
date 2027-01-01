@@ -7,7 +7,7 @@ Built as a focused fork of [WinDown 3000](https://github.com/andrewhofmann/WinDo
 ## Key Features (v0.2.1)
 
 - **Lightweight Windows WebView2 Preview:** Uses Windows' built-in Edge WebView2 runtime instead of bundling Chromium, keeping the installer and portable ZIP compact (~15–20 MB).
-- **Two Windows Distributions (Zero Admin):** Standard per-user **Setup `.exe`** for people (Start Menu / Flow Launcher, user `PATH`, optional `.md` association, Apps & features uninstaller) plus a **portable ZIP** (`install.ps1` / `uninstall.ps1`) for AI agents and portable folders — sharing the same settings location.
+- **Two Windows Distributions (Zero Admin):** Standard per-user **Setup `.exe`** for people (Start Menu / Flow Launcher, user `PATH`, optional default `.md` and `.txt` associations, Apps & features uninstaller) plus a **portable ZIP** (`install.ps1` / `uninstall.ps1`) for AI agents and portable folders — sharing the same settings location.
 - **Cohesive Themed Chrome:** Menu bar, dropdown menus, formatting toolbar (with auto-tinted icons), status bar, and splitter all dynamically inherit the active editor color scheme in both dark and light themes.
 - **Day / Night Theme Switcher (`Ctrl+Shift+T`, top toolbar button, & `--theme day|night`):** Configure separate Day and Night editor+preview theme pairs in Preferences or `settings.ini` and flip between them from the top toolbar, hotkey, or CLI flag.
 - **Full Vim Mode (FakeVim) with Practical Desktop Ergonomics:** Toggleable right from the top toolbar (**VIM** button), **View → Vim Mode**, or **Preferences → Editor** (`editor/vimMode=true`). Powered by Qt Creator's [FakeVim](https://github.com/hluk/FakeVim) engine, plus:
@@ -30,11 +30,19 @@ Built as a focused fork of [WinDown 3000](https://github.com/andrewhofmann/WinDo
 
 ### Option A — Standard Installer (recommended for people)
 1. Download `LgnReader-0.2.1-Windows-x64-Setup.exe` from [GitHub Releases](https://github.com/legion-factory/lgn-reader/releases).
-2. Run it (no administrator rights required). It installs to `%LOCALAPPDATA%\Programs\LgnReader`, creates a Start Menu shortcut (Flow Launcher finds it by typing `lgn`), adds LgnReader to your user `PATH`, optionally associates `.md`/`.markdown` files, and registers a clean uninstaller in **Apps & features** that preserves your `settings.ini`.
+2. Run it (no administrator rights required). It installs to `%LOCALAPPDATA%\Programs\LgnReader`, creates a Start Menu shortcut (Flow Launcher finds it by typing `lgn`), adds LgnReader to your user `PATH`, associates `.md`/`.markdown` and `.txt` files by default (each can be unchecked), and registers a clean uninstaller in **Apps & features** that preserves your `settings.ini`.
 
 ### Option B — Portable ZIP (recommended for AI agents & portable folders)
 1. Download `LgnReader-0.2.1-Windows-x64.zip` and extract it (e.g. to `%LOCALAPPDATA%\Programs\LgnReader`).
-2. Run `LgnReader.exe` directly, or run `install.ps1` for Start Menu / Flow Launcher / `PATH` / `.md` integration.
+2. Run `LgnReader.exe` directly, or run `install.ps1` for Start Menu / Flow Launcher / `PATH` / `.md` / `.txt` integration.
+
+### Text Files (.txt)
+
+Both distributions associate `.txt` files with LgnReader by default and add it to **Open with**. To disable this, uncheck **Associate .txt files with LgnReader** in Setup or pass `-SkipTxtFileAssoc` to `install.ps1`. Uninstalling restores the previous association unless another program has since changed it.
+
+If Windows already has a default app chosen for `.txt`, it may keep opening that app. In that case, use **Open with → Choose another app → LgnReader → Always use this app**. LgnReader never modifies the Windows `UserChoice` setting.
+
+The editor opens `.txt` files without Markdown highlighting or automatic list continuation. The preview shows the literal text, preserving whitespace and escaping HTML characters.
 3. Want your AI agent to install or customize it for you? Point your agent to [`AGENTS.md`](AGENTS.md).
 
 ## Credits & License

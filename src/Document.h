@@ -33,6 +33,7 @@ public:
     QString markdown() const { return m_markdown; }
     void setMarkdown(const QString &text);
     QString html() const { return m_html; }
+    bool isPlainText() const;
 
     // Renderer
     MarkdownRenderer *renderer() const { return m_renderer; }

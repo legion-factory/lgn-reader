@@ -2,11 +2,17 @@
 .SYNOPSIS
     Zero-admin Windows setup for LgnReader (Start Menu shortcut for Flow Launcher, user PATH, App Paths, and optional .md file association).
 .PARAMETER SkipFileAssoc
-    Do not modify HKCU .md / .markdown file associations.
+    Do not modify HKCU .md / .markdown / .txt file associations.
+.PARAMETER SkipTxtFileAssoc
+    Do not modify the HKCU .txt file association, but keep .md / .markdown associations.
+.PARAMETER AssociateTxt
+    Associate .txt files even when -SkipFileAssoc is specified. Without either skip option, .txt is associated by default.
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipFileAssoc
+    [switch]$SkipFileAssoc,
+    [switch]$SkipTxtFileAssoc,
+    [switch]$AssociateTxt
 )
 
 $ErrorActionPreference = "Stop"
@@ -75,6 +81,14 @@ if (-not $SkipFileAssoc) {
     Write-Host "  [OK] Associated .md and .markdown in HKCU with LgnReader" -ForegroundColor Green
 } else {
     Write-Host "  [SKIP] File association skipped (-SkipFileAssoc)" -ForegroundColor Yellow
+}
+
+# 5. .txt association (enabled by default). Windows UserChoice is never modified.
+if (-not $SkipTxtFileAssoc -and (-not $SkipFileAssoc -or $AssociateTxt)) {
+    & (Join-Path $InstallDir "txt-association.ps1") -Action Install -ExePath $ExePath
+    Write-Host "  [OK] Associated .txt in HKCU and added LgnReader to Open with" -ForegroundColor Green
+} else {
+    Write-Host "  [SKIP] .txt file association skipped" -ForegroundColor Yellow
 }
 
 # Notify Windows Explorer of environment/association changes

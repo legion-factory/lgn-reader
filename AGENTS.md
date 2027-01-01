@@ -11,7 +11,7 @@ Every GitHub Release at `https://github.com/legion-factory/lgn-reader/releases` 
 
 | Artifact | Best for | Notes |
 |---|---|---|
-| `LgnReader-<ver>-Windows-x64-Setup.exe` | **Humans** | Per-user Inno Setup installer (no admin). Installs to `%LOCALAPPDATA%\Programs\LgnReader`, creates a Start Menu shortcut indexed by Flow Launcher (`lgn`), adds user `PATH` & optional `.md` association, registers in **Apps & features** with a clean uninstaller that keeps user settings. |
+| `LgnReader-<ver>-Windows-x64-Setup.exe` | **Humans** | Per-user Inno Setup installer (no admin). Installs to `%LOCALAPPDATA%\Programs\LgnReader`, creates a Start Menu shortcut indexed by Flow Launcher (`lgn`), adds user `PATH` & optional default `.md` / `.txt` associations, registers in **Apps & features** with a clean uninstaller that keeps user settings. |
 | `LgnReader-<ver>-Windows-x64.zip` | **AI agents & portable use** | Self-contained ZIP with `install.ps1` / `uninstall.ps1` for scripted zero-admin setup, or drop `portable.flag` next to `LgnReader.exe` to keep `config\` beside the executable. |
 
 Both distributions share the exact same default settings location (`%LOCALAPPDATA%\LegionFactory\LgnReader\settings.ini`), so upgrading from ZIP to Setup (or vice versa) preserves all user settings and custom themes.
@@ -33,10 +33,24 @@ Both distributions share the exact same default settings location (`%LOCALAPPDAT
    ```
    - Creates `LgnReader.lnk` in user Start Menu (indexed by **Flow Launcher** and Windows Search).
    - Adds the folder to user `PATH` and registers `HKCU\...\App Paths\LgnReader.exe`.
-   - Associates `.md` and `.markdown` in `HKCU` (pass `-SkipFileAssoc` to skip).
+   - Associates `.md`, `.markdown`, and `.txt` in `HKCU` by default (pass `-SkipFileAssoc` to skip all, `-SkipTxtFileAssoc` to skip only `.txt`, or `-SkipFileAssoc -AssociateTxt` to associate only `.txt`).
 5. To uninstall cleanly, run `uninstall.ps1`.
 
 ---
+
+### File Associations and Silent Installation
+
+The installer tasks `associatemd` and `associatetxt` are checked by default. To install silently with all default integration tasks:
+
+```powershell
+LgnReader-0.2.1-Windows-x64-Setup.exe /SILENT /TASKS="addtopath,associatemd,associatetxt"
+```
+
+Use `/MERGETASKS="associatetxt"` to add the `.txt` task to the installer's default selection.
+
+`.txt` registration (`txt-association.ps1`, shared by both distributions) creates `LgnReader.Text` and registers LgnReader under `.txt\OpenWithProgids` and `Applications\LgnReader.exe`, so it appears in **Open with**. Windows `UserChoice` takes precedence if the user previously selected another default app; change it through **Open with** or Windows **Settings → Default apps**. Both uninstallers restore the previous `.txt` association only if LgnReader is still registered, and remove only LgnReader's entries.
+
+`.txt` files are edited as plain text. Their preview and HTML export show escaped literal text with whitespace preserved.
 
 ## 2. Launching LgnReader from the CLI
 

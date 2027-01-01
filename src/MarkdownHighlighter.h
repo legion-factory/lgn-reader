@@ -20,6 +20,7 @@ public:
 
     void setTheme(const EditorTheme &theme);
     const EditorTheme &theme() const { return m_theme; }
+    void setPlainText(bool plain);
 
 protected:
     void highlightBlock(const QString &text) override;
@@ -36,6 +37,7 @@ private:
     QVector<Rule> m_rules;
     EditorTheme m_theme;
     Preferences *m_prefs;
+    bool m_plainText = false;
 
     // Multi-line state for fenced code blocks
     QRegularExpression m_fenceOpen;
