@@ -193,13 +193,18 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
     // Check general/showWelcome boolean validity if explicitly set in settings.ini
     if (QFileInfo::exists(res.settingsFile)) {
         QSettings probe(res.settingsFile, QSettings::IniFormat);
-        if (probe.contains(QStringLiteral("general/showWelcome"))) {
-            const QString raw = probe.value(QStringLiteral("general/showWelcome")).toString().trimmed().toLower();
+        QString welcomeKey;
+        if (probe.contains(QStringLiteral("general/showWelcome")))
+            welcomeKey = QStringLiteral("general/showWelcome");
+        else if (probe.contains(QStringLiteral("showWelcome")))
+            welcomeKey = QStringLiteral("showWelcome");
+        if (!welcomeKey.isEmpty()) {
+            const QString raw = probe.value(welcomeKey).toString().trimmed().toLower();
             if (raw != QStringLiteral("true") && raw != QStringLiteral("false") &&
                 raw != QStringLiteral("1") && raw != QStringLiteral("0")) {
                 res.ok = false;
                 res.errors << QStringLiteral("general/showWelcome has invalid boolean value '%1' (expected true or false).")
-                                  .arg(probe.value(QStringLiteral("general/showWelcome")).toString());
+                                  .arg(probe.value(welcomeKey).toString());
             }
         }
     }

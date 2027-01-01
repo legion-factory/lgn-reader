@@ -244,7 +244,24 @@ void Preferences::sync()
 #define PREF_REAL(key, getter, setter, defaultVal)     qreal Preferences::getter() const { return m_settings.value(key, defaultVal).toReal(); }     void Preferences::setter(qreal v) { markSelfWrite(); m_settings.setValue(key, v); m_settings.sync(); emit changed(); }
 
 // -- General ---------------------------------------------------------------
-PREF_BOOL("general/showWelcome",  generalShowWelcome, setGeneralShowWelcome, true)
+bool Preferences::generalShowWelcome() const
+{
+    if (m_settings.contains(QStringLiteral("general/showWelcome")))
+        return m_settings.value(QStringLiteral("general/showWelcome"), true).toBool();
+    if (m_settings.contains(QStringLiteral("showWelcome")))
+        return m_settings.value(QStringLiteral("showWelcome"), true).toBool();
+    return true;
+}
+
+void Preferences::setGeneralShowWelcome(bool show)
+{
+    markSelfWrite();
+    m_settings.setValue(QStringLiteral("general/showWelcome"), show);
+    if (m_settings.contains(QStringLiteral("showWelcome")))
+        m_settings.remove(QStringLiteral("showWelcome"));
+    m_settings.sync();
+    emit changed();
+}
 
 // -- Editor ----------------------------------------------------------------
 PREF_STRING("editor/styleName",   editorStyleName,   setEditorStyleName,   "Tomorrow+")

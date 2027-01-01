@@ -714,9 +714,13 @@ void Editor::setupFakeVim()
     m_fakeVim->installEventFilter();
     m_fakeVim->setupWidget();
 
-    // Install bypass filter AFTER FakeVim so it runs FIRST (LIFO order in Qt).
+    // Install bypass filter on qApp so it always runs BEFORE FakeVim even after
+    // FakeVim removes and re-installs its own object event filter on mode changes.
     m_vimBypassFilter = new VimBypassFilter(this);
-    installEventFilter(m_vimBypassFilter);
+    if (QCoreApplication *app = QCoreApplication::instance())
+        app->installEventFilter(m_vimBypassFilter);
+    else
+        installEventFilter(m_vimBypassFilter);
 
     const int charW = qMax(7, fontMetrics().horizontalAdvance(QLatin1Char('M')));
     setCursorWidth(charW);
@@ -730,6 +734,8 @@ void Editor::teardownFakeVim()
         return;
 
     if (m_vimBypassFilter) {
+        if (QCoreApplication *app = QCoreApplication::instance())
+            app->removeEventFilter(m_vimBypassFilter);
         removeEventFilter(m_vimBypassFilter);
         delete m_vimBypassFilter;
         m_vimBypassFilter = nullptr;
