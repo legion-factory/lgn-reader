@@ -27,8 +27,22 @@ QWidget *gutterOf(Editor *editor)
     return nullptr;
 }
 
-// Verify painted numbers against cursor positions, independently of the block
-// geometry used by the gutter.
+int colorDistance(const QColor &a, const QColor &b)
+{
+    return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green())
+         + qAbs(a.blue() - b.blue());
+}
+
+struct PaintedLine {
+    int number;
+    int top;
+    int end;
+    bool full;
+    bool current;
+};
+
+// Compare vertical ink distribution. Font rasterization can differ between
+// widget pixmaps and images on Windows, while the position must remain the same.
 void expectAligned(Editor *editor)
 {
     QApplication::processEvents();
@@ -46,57 +60,136 @@ void expectAligned(Editor *editor)
     normal.setAlpha(dark ? 200 : 190);
     const QColor current = dark ? theme.foreground.lighter(130) : theme.foreground.darker(140);
 
-    QImage expected(actual.size(), QImage::Format_ARGB32);
-    expected.setDevicePixelRatio(actual.devicePixelRatio());
-    expected.fill(bg);
+    QPixmap expectedPixmap(actual.size());
+    expectedPixmap.setDevicePixelRatio(actual.devicePixelRatio());
+    expectedPixmap.fill(bg);
 
     const int viewportTop = editor->viewport()->y() - gutter->y();
-    QPainter painter(&expected);
+    const int viewportEnd = viewportTop + editor->viewport()->height();
+    const int fontHeight = editor->fontMetrics().height();
+
+    QList<PaintedLine> lines;
+    QPainter painter(&expectedPixmap);
     painter.setClipRect(QRect(0, viewportTop, gutter->width(), editor->viewport()->height()));
     painter.setFont(editor->font());
-    int drawn = 0;
+
     for (QTextBlock block = editor->cursorForPosition(QPoint(0, 0)).block();
          block.isValid(); block = block.next()) {
         if (!block.isVisible())
             continue;
-        const int top = editor->cursorRect(QTextCursor(block)).top();
-        if (top > editor->viewport()->height())
+        const QRect cursor = editor->cursorRect(QTextCursor(block));
+        const int top = viewportTop + cursor.top();
+        if (top >= viewportEnd)
             break;
-        painter.setPen(block == editor->textCursor().block() ? current : normal);
-        painter.drawText(0, viewportTop + top, gutter->width() - 6,
-                         editor->fontMetrics().height(),
+        // Allow the whole first visual line, but never its wrapped continuations.
+        const int end = top + qMax(cursor.height(), fontHeight);
+        if (end <= viewportTop)
+            continue;
+        const bool isCurrent = block == editor->textCursor().block();
+        lines.append({block.blockNumber() + 1, top, end,
+                      top >= viewportTop && top + fontHeight <= viewportEnd, isCurrent});
+        painter.setPen(isCurrent ? current : normal);
+        painter.drawText(0, top, gutter->width() - 6, fontHeight,
                          Qt::AlignRight | Qt::AlignVCenter,
                          QString::number(block.blockNumber() + 1));
-        ++drawn;
     }
     painter.end();
+    const QImage expected = expectedPixmap.toImage().convertToFormat(QImage::Format_ARGB32);
 
-    EXPECT_GT(drawn, 0);
-    int different = 0;
-    int firstDiff = -1;
+    ASSERT_FALSE(lines.isEmpty());
+    const qreal dpr = actual.devicePixelRatio();
+    auto ink = [&](const QImage &image, int y) {
+        int sum = 0;
+        for (int x = 0; x < image.width(); ++x) {
+            const int d = colorDistance(image.pixelColor(x, y), bg);
+            if (d > 30)
+                sum += d;
+        }
+        return sum;
+    };
+    auto physical = [&](int logical, int limit) {
+        return qBound(0, qRound(logical * dpr), limit);
+    };
+
+    QVector<int> actualInk(actual.height());
+    QVector<int> expectedInk(actual.height());
+    int misplaced = 0;
+    int firstMisplaced = -1;
+    QString actualRows;
+    bool inInk = false;
     for (int y = 0; y < actual.height(); ++y) {
-        for (int x = 0; x < actual.width(); ++x) {
-            const QColor a = actual.pixelColor(x, y);
-            const QColor e = expected.pixelColor(x, y);
-            if (qAbs(a.red() - e.red()) + qAbs(a.green() - e.green())
-                + qAbs(a.blue() - e.blue()) > 30) {
-                ++different;
-                if (firstDiff < 0)
-                    firstDiff = y;
+        actualInk[y] = ink(actual, y);
+        expectedInk[y] = ink(expected, y);
+        if (actualInk[y] && !inInk)
+            actualRows += QString(" %1-").arg(y);
+        if (!actualInk[y] && inInk)
+            actualRows += QString::number(y - 1);
+        inInk = actualInk[y] != 0;
+
+        if (actualInk[y]) {
+            bool allowed = false;
+            for (const PaintedLine &line : lines) {
+                const int top = physical(qMax(line.top, viewportTop), actual.height());
+                const int end = physical(qMin(line.end, viewportEnd), actual.height());
+                if (y >= top && y < end) {
+                    allowed = true;
+                    break;
+                }
+            }
+            if (!allowed) {
+                ++misplaced;
+                if (firstMisplaced < 0)
+                    firstMisplaced = y;
             }
         }
     }
-    if (different > 0) {
-        const QString dir = qEnvironmentVariable("LGNREADER_TEST_IMAGE_DIR");
-        if (!dir.isEmpty()) {
-            static int n = 0;
-            actual.save(dir + QString("/actual-%1.png").arg(n));
-            expected.save(dir + QString("/expected-%1.png").arg(n));
-            editor->grab().save(dir + QString("/editor-%1.png").arg(n));
-            ++n;
+    if (inInk)
+        actualRows += QString::number(actual.height() - 1);
+
+    QString expectedRows;
+    for (const PaintedLine &line : lines)
+        expectedRows += QString(" %1:%2-%3").arg(line.number).arg(line.top).arg(line.end);
+    SCOPED_TRACE((QString("Actual ink rows:") + actualRows
+                  + "; expected lines:" + expectedRows).toStdString());
+
+    EXPECT_EQ(misplaced, 0) << "Line number painted outside the first line of a block; first row: "
+                            << firstMisplaced;
+
+    int currentContrast = -1;
+    int otherContrast = -1;
+    int checked = 0;
+    for (const PaintedLine &line : lines) {
+        if (!line.full)
+            continue;
+        const int top = physical(line.top, actual.height());
+        const int end = physical(qMin(line.end, viewportEnd), actual.height());
+        double actualSum = 0, expectedSum = 0;
+        double actualMoment = 0, expectedMoment = 0;
+        int contrast = 0;
+        for (int y = top; y < end; ++y) {
+            actualSum += actualInk[y];
+            expectedSum += expectedInk[y];
+            actualMoment += double(y) * actualInk[y];
+            expectedMoment += double(y) * expectedInk[y];
+            for (int x = 0; x < actual.width(); ++x)
+                contrast = qMax(contrast, colorDistance(actual.pixelColor(x, y), bg));
         }
+        ASSERT_GT(expectedSum, 0) << "Reference number was not rendered: " << line.number;
+        EXPECT_GT(actualSum, 0) << "Missing line number " << line.number;
+        if (actualSum > 0 && expectedSum > 0) {
+            EXPECT_NEAR(actualMoment / actualSum / dpr, expectedMoment / expectedSum / dpr, 2.0)
+                << "Line number " << line.number << " is not aligned with its text";
+        }
+        if (line.current)
+            currentContrast = contrast;
+        else
+            otherContrast = qMax(otherContrast, contrast);
+        ++checked;
     }
-    EXPECT_EQ(different, 0) << "Gutter differs from text layout; first different pixel row: " << firstDiff;
+    EXPECT_GT(checked, 0);
+    if (currentContrast >= 0 && otherContrast >= 0) {
+        EXPECT_GT(currentContrast, otherContrast) << "Current line number is not highlighted";
+    }
     EXPECT_NEAR(gutter->geometry().right() + 1, editor->viewport()->x(), editor->frameWidth());
 }
 
