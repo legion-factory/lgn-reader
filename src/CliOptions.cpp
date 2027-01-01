@@ -190,6 +190,22 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
 
     Preferences prefs(cfgDir);
 
+    // Check general/showWelcome boolean validity if explicitly set in settings.ini
+    if (QFileInfo::exists(res.settingsFile)) {
+        QSettings probe(res.settingsFile, QSettings::IniFormat);
+        if (probe.contains(QStringLiteral("general/showWelcome"))) {
+            const QString raw = probe.value(QStringLiteral("general/showWelcome")).toString().trimmed().toLower();
+            if (raw != QStringLiteral("true") && raw != QStringLiteral("false") &&
+                raw != QStringLiteral("1") && raw != QStringLiteral("0")) {
+                res.ok = false;
+                res.errors << QStringLiteral("general/showWelcome has invalid boolean value '%1' (expected true or false).")
+                                  .arg(probe.value(QStringLiteral("general/showWelcome")).toString());
+            }
+        }
+    }
+    res.info << QStringLiteral("Welcome document on startup (general/showWelcome): %1")
+                    .arg(prefs.generalShowWelcome() ? QStringLiteral("enabled") : QStringLiteral("disabled"));
+
     // Check editor theme
     QString edTheme = prefs.editorStyleName();
     QString edPath = Preferences::resolveEditorThemePath(edTheme, cfgDir);
@@ -252,6 +268,7 @@ ConfigCheckResult checkConfig(const QString &configDirArg)
         {QStringLiteral("Shortcuts/toggleEditor"),  prefs.shortcutToggleEditor()},
         {QStringLiteral("Shortcuts/togglePreview"), prefs.shortcutTogglePreview()},
         {QStringLiteral("Shortcuts/copyForAi"),     prefs.shortcutCopyForAi()},
+        {QStringLiteral("Shortcuts/paste"),         prefs.shortcutPaste()},
         {QStringLiteral("Shortcuts/showShortcuts"), prefs.shortcutShowShortcuts()},
         {QStringLiteral("Shortcuts/toggleMinimalUi"), prefs.shortcutToggleMinimalUi()},
         {QStringLiteral("Shortcuts/toggleDayNight"),  prefs.shortcutToggleDayNight()},

@@ -168,6 +168,7 @@ QWidget *PreferencesDialog::createEditorTab()
     // Behavior group
     auto *behaviorGroup = new QGroupBox(tr("Behavior"));
     auto *behaviorLayout = new QVBoxLayout(behaviorGroup);
+    m_showWelcome = new QCheckBox(tr("Show Welcome document on startup"));
     m_showWordCount = new QCheckBox(tr("Show word count in status bar"));
     m_syncScrolling = new QCheckBox(tr("Sync editor and preview scrolling"));
     m_autoReload = new QCheckBox(tr("Auto-reload file silently when modified externally"));
@@ -177,6 +178,7 @@ QWidget *PreferencesDialog::createEditorTab()
     m_autoIncrementLists = new QCheckBox(tr("Auto-increment numbered lists"));
     m_convertTabs = new QCheckBox(tr("Convert tabs to spaces"));
     m_ensureNewline = new QCheckBox(tr("Ensure newline at end of file"));
+    behaviorLayout->addWidget(m_showWelcome);
     behaviorLayout->addWidget(m_showWordCount);
     behaviorLayout->addWidget(m_syncScrolling);
     behaviorLayout->addWidget(m_autoReload);
@@ -324,6 +326,7 @@ QWidget *PreferencesDialog::createShortcutsTab()
     m_keyToggleEditor = new QKeySequenceEdit;
     m_keyTogglePreview = new QKeySequenceEdit;
     m_keyCopyForAi = new QKeySequenceEdit;
+    m_keyPaste = new QKeySequenceEdit;
     m_keyShowShortcuts = new QKeySequenceEdit;
     m_keyToggleMinimalUi = new QKeySequenceEdit;
     m_keyToggleDayNight = new QKeySequenceEdit;
@@ -332,6 +335,7 @@ QWidget *PreferencesDialog::createShortcutsTab()
     form->addRow(tr("Toggle Editor pane:"), m_keyToggleEditor);
     form->addRow(tr("Toggle Preview pane:"), m_keyTogglePreview);
     form->addRow(tr("Copy Context for AI:"), m_keyCopyForAi);
+    form->addRow(tr("Paste from system clipboard:"), m_keyPaste);
     form->addRow(tr("Keyboard Shortcuts sheet:"), m_keyShowShortcuts);
     form->addRow(tr("Toggle Minimal UI:"), m_keyToggleMinimalUi);
     form->addRow(tr("Toggle Day / Night theme:"), m_keyToggleDayNight);
@@ -342,6 +346,7 @@ QWidget *PreferencesDialog::createShortcutsTab()
         m_keyToggleEditor->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+E")));
         m_keyTogglePreview->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+P")));
         m_keyCopyForAi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+C")));
+        m_keyPaste->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+V")));
         m_keyShowShortcuts->setKeySequence(QKeySequence(QStringLiteral("F1")));
         m_keyToggleMinimalUi->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+M")));
         m_keyToggleDayNight->setKeySequence(QKeySequence(QStringLiteral("Ctrl+Shift+T")));
@@ -379,6 +384,7 @@ void PreferencesDialog::loadSettings()
     m_widthLimited->setChecked(m_prefs->editorWidthLimited());
     m_maxWidth->setValue(m_prefs->editorMaximumWidth());
     m_editorOnRight->setChecked(m_prefs->editorOnRight());
+    if (m_showWelcome) m_showWelcome->setChecked(m_prefs->generalShowWelcome());
     m_showWordCount->setChecked(m_prefs->editorShowWordCount());
     m_syncScrolling->setChecked(m_prefs->editorSyncScrolling());
     m_autoReload->setChecked(m_prefs->editorAutoReload());
@@ -425,6 +431,8 @@ void PreferencesDialog::loadSettings()
     m_keyToggleEditor->setKeySequence(QKeySequence(m_prefs->shortcutToggleEditor()));
     m_keyTogglePreview->setKeySequence(QKeySequence(m_prefs->shortcutTogglePreview()));
     m_keyCopyForAi->setKeySequence(QKeySequence(m_prefs->shortcutCopyForAi()));
+    if (m_keyPaste)
+        m_keyPaste->setKeySequence(QKeySequence(m_prefs->shortcutPaste()));
     m_keyShowShortcuts->setKeySequence(QKeySequence(m_prefs->shortcutShowShortcuts()));
     m_keyToggleMinimalUi->setKeySequence(QKeySequence(m_prefs->shortcutToggleMinimalUi()));
     if (m_keyToggleDayNight)
@@ -447,6 +455,7 @@ void PreferencesDialog::applySettings()
     m_prefs->setEditorWidthLimited(m_widthLimited->isChecked());
     m_prefs->setEditorMaximumWidth(m_maxWidth->value());
     m_prefs->setEditorOnRight(m_editorOnRight->isChecked());
+    if (m_showWelcome) m_prefs->setGeneralShowWelcome(m_showWelcome->isChecked());
     m_prefs->setEditorShowWordCount(m_showWordCount->isChecked());
     m_prefs->setEditorSyncScrolling(m_syncScrolling->isChecked());
     m_prefs->setEditorAutoReload(m_autoReload->isChecked());
@@ -495,6 +504,9 @@ void PreferencesDialog::applySettings()
         m_keyTogglePreview->keySequence().toString(QKeySequence::PortableText));
     m_prefs->setShortcutCopyForAi(
         m_keyCopyForAi->keySequence().toString(QKeySequence::PortableText));
+    if (m_keyPaste)
+        m_prefs->setShortcutPaste(
+            m_keyPaste->keySequence().toString(QKeySequence::PortableText));
     m_prefs->setShortcutShowShortcuts(
         m_keyShowShortcuts->keySequence().toString(QKeySequence::PortableText));
     m_prefs->setShortcutToggleMinimalUi(

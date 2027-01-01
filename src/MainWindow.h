@@ -38,6 +38,7 @@ public:
     /// Status bar stays visible in Minimal/Zen mode when Vim is active so the
     /// command line (`:`, `/`, pending keys, mode) remains reachable.
     static bool statusBarShouldBeVisible(bool minimalUi, bool vimEnabled, bool showWordCount);
+    static QString welcomeDocumentText();
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -115,6 +116,7 @@ private:
     QAction *m_actToggleEditor = nullptr;
     QAction *m_actTogglePreview = nullptr;
     QAction *m_actCopyForAi = nullptr;
+    QAction *m_actPaste = nullptr;
     QAction *m_actShowShortcuts = nullptr;
     QAction *m_actToggleMinimalUi = nullptr;
     QAction *m_actToggleDayNight = nullptr;

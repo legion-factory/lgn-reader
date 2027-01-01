@@ -243,6 +243,9 @@ void Preferences::sync()
 
 #define PREF_REAL(key, getter, setter, defaultVal)     qreal Preferences::getter() const { return m_settings.value(key, defaultVal).toReal(); }     void Preferences::setter(qreal v) { markSelfWrite(); m_settings.setValue(key, v); m_settings.sync(); emit changed(); }
 
+// -- General ---------------------------------------------------------------
+PREF_BOOL("general/showWelcome",  generalShowWelcome, setGeneralShowWelcome, true)
+
 // -- Editor ----------------------------------------------------------------
 PREF_STRING("editor/styleName",   editorStyleName,   setEditorStyleName,   "Tomorrow+")
 
@@ -419,6 +422,7 @@ void Preferences::setShortcutTogglePreview(const QString &v)
 }
 
 PREF_STRING("Shortcuts/copyForAi",     shortcutCopyForAi,     setShortcutCopyForAi,     "Ctrl+Shift+C")
+PREF_STRING("Shortcuts/paste",         shortcutPaste,         setShortcutPaste,         "Ctrl+Shift+V")
 PREF_STRING("Shortcuts/showShortcuts", shortcutShowShortcuts, setShortcutShowShortcuts, "F1")
 // -- Day / Night theme pairs -----------------------------------------------
 PREF_STRING("Themes/dayEditorTheme",    dayEditorTheme,    setDayEditorTheme,    "Solarized (Light)+")
@@ -482,6 +486,7 @@ void Preferences::resetShortcutsToDefaults()
     m_settings.setValue("Shortcuts/toggleEditor",  QStringLiteral("Ctrl+Shift+E"));
     m_settings.setValue("Shortcuts/togglePreview", QStringLiteral("Ctrl+Shift+P"));
     m_settings.setValue("Shortcuts/copyForAi",     QStringLiteral("Ctrl+Shift+C"));
+    m_settings.setValue("Shortcuts/paste",         QStringLiteral("Ctrl+Shift+V"));
     m_settings.setValue("Shortcuts/showShortcuts", QStringLiteral("F1"));
     m_settings.setValue("Shortcuts/toggleMinimalUi", QStringLiteral("Ctrl+Shift+M"));
     m_settings.setValue("Shortcuts/toggleDayNight",  QStringLiteral("Ctrl+Shift+T"));

@@ -44,6 +44,10 @@ public:
     void reload();
     void sync();
 
+    // -- General --
+    bool generalShowWelcome() const;
+    void setGeneralShowWelcome(bool show);
+
     // -- Editor --
     QString editorStyleName() const;
     void setEditorStyleName(const QString &name);
@@ -214,6 +218,9 @@ public:
 
     QString shortcutCopyForAi() const;
     void setShortcutCopyForAi(const QString &seq);
+
+    QString shortcutPaste() const;
+    void setShortcutPaste(const QString &seq);
 
     QString shortcutShowShortcuts() const;
     void setShortcutShowShortcuts(const QString &seq);

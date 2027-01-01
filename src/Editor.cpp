@@ -12,6 +12,9 @@
 #include <QEasingCurve>
 #include <QKeyEvent>
 #include <QMenu>
+#include <QApplication>
+#include <QClipboard>
+#include <QKeySequence>
 #include <QMimeData>
 #include <QEvent>
 #include <QPaintEvent>
@@ -498,6 +501,132 @@ void Editor::setVimEnabled(bool enabled)
     }
 }
 
+namespace {
+
+bool keyEventMatchesSequence(const QKeyEvent *event, const QKeySequence &seq)
+{
+    if (!event || seq.isEmpty() || seq.count() != 1)
+        return false;
+    const Qt::KeyboardModifiers mods = event->modifiers() & ~Qt::KeypadModifier;
+    const QKeyCombination pressed(mods, static_cast<Qt::Key>(event->key()));
+    return seq[0] == pressed;
+}
+
+class VimBypassFilter : public QObject
+{
+public:
+    explicit VimBypassFilter(Editor *editor)
+        : QObject(editor)
+        , m_editor(editor)
+    {}
+
+protected:
+    bool eventFilter(QObject *obj, QEvent *ev) override
+    {
+        if (obj != m_editor || !m_editor->isVimEnabled())
+            return false;
+
+        if (ev->type() == QEvent::ShortcutOverride) {
+            auto *kev = static_cast<QKeyEvent *>(ev);
+            if (m_editor->isVimBypassShortcut(kev)) {
+                // Stop FakeVim from accepting ShortcutOverride so Qt's QAction fires.
+                ev->ignore();
+                return true;
+            }
+            return false;
+        }
+
+        if (ev->type() == QEvent::KeyPress) {
+            auto *kev = static_cast<QKeyEvent *>(ev);
+            if (m_editor->isVimSaveShortcut(kev)) {
+                emit m_editor->vimSaveRequested();
+                return true;
+            }
+            if (m_editor->isVimPasteShortcut(kev)) {
+                m_editor->pasteFromSystemClipboard();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+private:
+    Editor *m_editor;
+};
+
+} // namespace
+
+QList<QKeySequence> Editor::vimBypassShortcuts() const
+{
+    QList<QKeySequence> list;
+    list.append(QKeySequence(QKeySequence::Save));
+    if (m_prefs) {
+        const QString pasteKey = m_prefs->shortcutPaste().trimmed();
+        if (!pasteKey.isEmpty()) {
+            const QKeySequence seq(pasteKey);
+            if (!seq.isEmpty())
+                list.append(seq);
+        }
+    } else {
+        list.append(QKeySequence(QStringLiteral("Ctrl+Shift+V")));
+    }
+    const QKeySequence shiftIns(Qt::SHIFT | Qt::Key_Insert);
+    if (!list.contains(shiftIns))
+        list.append(shiftIns);
+    return list;
+}
+
+bool Editor::isVimSaveShortcut(const QKeyEvent *event) const
+{
+    return keyEventMatchesSequence(event, QKeySequence(QKeySequence::Save));
+}
+
+bool Editor::isVimPasteShortcut(const QKeyEvent *event) const
+{
+    const QKeySequence shiftIns(Qt::SHIFT | Qt::Key_Insert);
+    if (keyEventMatchesSequence(event, shiftIns))
+        return true;
+    const QString pasteKey = m_prefs ? m_prefs->shortcutPaste().trimmed()
+                                     : QStringLiteral("Ctrl+Shift+V");
+    if (!pasteKey.isEmpty()) {
+        const QKeySequence seq(pasteKey);
+        if (!seq.isEmpty() && keyEventMatchesSequence(event, seq))
+            return true;
+    }
+    return false;
+}
+
+bool Editor::isVimBypassShortcut(const QKeyEvent *event) const
+{
+    return isVimSaveShortcut(event) || isVimPasteShortcut(event);
+}
+
+void Editor::pasteFromSystemClipboard()
+{
+    const QClipboard *cb = QApplication::clipboard();
+    if (!cb)
+        return;
+    const QString clipText = cb->text(QClipboard::Clipboard);
+    if (clipText.isEmpty())
+        return;
+
+    if (!m_fakeVim) {
+        QPlainTextEdit::paste();
+        return;
+    }
+
+    if (m_vimInsertMode) {
+        QTextCursor cur = textCursor();
+        cur.insertText(clipText);
+        setTextCursor(cur);
+        return;
+    }
+
+    // Normal mode: paste after cursor. Visual mode: replace selection and return to Normal.
+    m_fakeVim->handleInput(QStringLiteral("\"+p"));
+}
+
 void Editor::setupFakeVim()
 {
     using namespace FakeVim::Internal;
@@ -585,6 +714,10 @@ void Editor::setupFakeVim()
     m_fakeVim->installEventFilter();
     m_fakeVim->setupWidget();
 
+    // Install bypass filter AFTER FakeVim so it runs FIRST (LIFO order in Qt).
+    m_vimBypassFilter = new VimBypassFilter(this);
+    installEventFilter(m_vimBypassFilter);
+
     const int charW = qMax(7, fontMetrics().horizontalAdvance(QLatin1Char('M')));
     setCursorWidth(charW);
 
@@ -595,6 +728,12 @@ void Editor::teardownFakeVim()
 {
     if (!m_fakeVim)
         return;
+
+    if (m_vimBypassFilter) {
+        removeEventFilter(m_vimBypassFilter);
+        delete m_vimBypassFilter;
+        m_vimBypassFilter = nullptr;
+    }
 
     disconnect(this, &QPlainTextEdit::selectionChanged,
                this, &Editor::updateVimBlockSelection);
@@ -798,163 +937,3 @@ void Editor::updateEditorChrome()
 
     if (m_lineNumberArea) {
         m_lineNumberArea->setVisible(m_lineNumbersVisible && gutter > 0);
-        // Sit immediately left of the text column so a centered width limit
-        // keeps the gutter attached to the text instead of the window edge.
-        const int gutterX = qMax(0, layout.leftMargin - gutter);
-        m_lineNumberArea->setGeometry(gutterX, 0, gutter, height());
-        m_lineNumberArea->raise();
-    }
-}
-
-void Editor::updateLineNumberArea(const QRect &rect, int dy)
-{
-    if (!m_lineNumberArea || !m_lineNumbersVisible)
-        return;
-    if (dy)
-        m_lineNumberArea->scroll(0, dy);
-    else
-        m_lineNumberArea->update(0, rect.y(), m_lineNumberArea->width(), rect.height());
-}
-
-void Editor::lineNumberAreaPaintEvent(QPaintEvent *event)
-{
-    if (!m_lineNumbersVisible)
-        return;
-
-    QPainter painter(m_lineNumberArea);
-    const QColor bg = m_currentTheme.background.isValid()
-        ? m_currentTheme.background
-        : palette().color(QPalette::Base);
-    const QColor fg = m_currentTheme.foreground.isValid()
-        ? m_currentTheme.foreground
-        : palette().color(QPalette::Text);
-    const bool isDark = bg.lightnessF() < 0.5;
-    const QColor gutterBg = isDark ? bg.lighter(112) : bg.darker(104);
-    QColor numberFg = fg;
-    numberFg.setAlpha(isDark ? 200 : 190);
-    const QColor currentFg = isDark ? fg.lighter(130) : fg.darker(140);
-
-    painter.fillRect(event->rect(), gutterBg);
-
-    QTextBlock block = firstVisibleBlock();
-    int blockNumber = block.blockNumber();
-    int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
-    int bottom = top + qRound(blockBoundingRect(block).height());
-    const int current = textCursor().blockNumber();
-
-    painter.setFont(font());
-    while (block.isValid() && top <= event->rect().bottom()) {
-        if (block.isVisible() && bottom >= event->rect().top()) {
-            painter.setPen(blockNumber == current ? currentFg : numberFg);
-            painter.drawText(0, top, m_lineNumberArea->width() - 6,
-                             fontMetrics().height(),
-                             Qt::AlignRight | Qt::AlignVCenter,
-                             QString::number(blockNumber + 1));
-        }
-        block = block.next();
-        top = bottom;
-        bottom = top + qRound(blockBoundingRect(block).height());
-        ++blockNumber;
-    }
-}
-
-void Editor::applyLineSpacing()
-{
-    if (!m_prefs)
-        return;
-    const qreal spacing = m_prefs->editorLineSpacing();
-    if (qFuzzyCompare(m_appliedLineSpacing + 1.0, spacing + 1.0) && m_appliedLineSpacing >= 0.0)
-        return;
-
-    blockSignals(true);
-    QTextBlockFormat blockFmt;
-    blockFmt.setLineHeight(spacing, QTextBlockFormat::LineDistanceHeight);
-    QTextCursor cur = textCursor();
-    cur.select(QTextCursor::Document);
-    cur.mergeBlockFormat(blockFmt);
-    blockSignals(false);
-    m_appliedLineSpacing = spacing;
-}
-
-void Editor::replaceDocumentTextPreservingUndo(const QString &text)
-{
-    if (toPlainText() == text)
-        return;
-    QTextCursor cur = textCursor();
-    const int pos = cur.position();
-    cur.beginEditBlock();
-    cur.select(QTextCursor::Document);
-    cur.insertText(text);
-    cur.endEditBlock();
-    const int maxPos = qMax(0, document()->characterCount() - 1);
-    cur.setPosition(qMin(pos, maxPos));
-    setTextCursor(cur);
-}
-
-void Editor::formatTableAtCursor()
-{
-    const int line = textCursor().blockNumber();
-    replaceDocumentTextPreservingUndo(
-        MarkdownTableFormatter::formatTableAtLine(toPlainText(), line));
-}
-
-void Editor::formatAllTables()
-{
-    replaceDocumentTextPreservingUndo(
-        MarkdownTableFormatter::formatAllTables(toPlainText()));
-}
-
-void Editor::resizeEvent(QResizeEvent *event)
-{
-    QPlainTextEdit::resizeEvent(event);
-    updateEditorChrome();
-}
-
-void Editor::changeEvent(QEvent *event)
-{
-    QPlainTextEdit::changeEvent(event);
-    if (event->type() == QEvent::FontChange)
-        updateEditorChrome();
-}
-
-void Editor::wheelEvent(QWheelEvent *event)
-{
-    QScrollBar *sb = verticalScrollBar();
-    if (!sb || sb->maximum() <= 0) {
-        QPlainTextEdit::wheelEvent(event);
-        return;
-    }
-
-    int pixelDelta = event->pixelDelta().y();
-    if (pixelDelta == 0) {
-        const int angle = event->angleDelta().y();
-        if (angle == 0) {
-            QPlainTextEdit::wheelEvent(event);
-            return;
-        }
-        // Convert wheel notches into a pixel distance based on line height.
-        pixelDelta = (angle / 120) * qMax(24, fontMetrics().height() * 3);
-    }
-
-    const int target = qBound(sb->minimum(), sb->value() - pixelDelta, sb->maximum());
-    if (m_scrollAnim) {
-        if (m_scrollAnim->state() == QAbstractAnimation::Running)
-            m_scrollAnim->stop();
-        m_scrollAnim->setStartValue(sb->value());
-        m_scrollAnim->setEndValue(target);
-        m_scrollAnim->start();
-    } else {
-        sb->setValue(target);
-    }
-    event->accept();
-}
-
-void Editor::contextMenuEvent(QContextMenuEvent *event)
-{
-    QMenu *menu = createStandardContextMenu();
-    menu->addSeparator();
-    menu->addAction(tr("Format table"), this, &Editor::formatTableAtCursor);
-    menu->addAction(tr("Format all tables"), this, &Editor::formatAllTables);
-    menu->exec(event->globalPos());
-    delete menu;
-}

@@ -201,34 +201,21 @@ MainWindow::MainWindow(QWidget *parent)
 
     // Welcome content for new documents (unmodified via Document::startNew)
     if (m_document->isUntitled()) {
-        QString welcome =
-            "# Welcome to LgnReader\n\n"
-            "Lightweight, AI-native Markdown reader & editor by "
-            "[Legion Factory](https://legion-factory.dev).\n\n"
-            "## Quick Shortcuts\n\n"
-            "- **Ctrl+Shift+E** — Toggle Editor pane\n"
-            "- **Ctrl+Shift+P** — Toggle Preview pane\n"
-            "- **Ctrl+Shift+C** — Copy selected context for AI\n"
-            "- **Ctrl+Shift+M** — Toggle Minimal UI\n"
-            "- **Ctrl+Shift+T** — Toggle Day / Night theme\n"
-            "- **F1** — Open Keyboard Shortcuts cheat sheet\n"
-            "- **Ctrl+,** — Preferences\n\n"
-            "## Features\n\n"
-            "- **Bold**, *italic*, ~~strikethrough~~\n"
-            "- Task lists:\n"
-            "  - [x] Solarized Dark & custom `themes/`\n"
-            "  - [x] Silent auto-reload on external edits\n"
-            "  - [x] Text-based `settings.ini` for AI agent customization\n"
-            "  - [ ] Open your next Markdown document\n\n"
-            "## Code\n\n"
-            "```python\nprint(\"Hello from LgnReader 0.2.0!\")\n```\n";
-        m_editor->blockSignals(true);
-        m_editor->setPlainText(welcome);
-        QTextCursor welcomeCur = m_editor->textCursor();
-        welcomeCur.movePosition(QTextCursor::Start);
-        m_editor->setTextCursor(welcomeCur);
-        m_editor->blockSignals(false);
-        m_document->startNew(welcome);
+        if (m_prefs->generalShowWelcome()) {
+            const QString welcome = welcomeDocumentText();
+            m_editor->blockSignals(true);
+            m_editor->setPlainText(welcome);
+            QTextCursor welcomeCur = m_editor->textCursor();
+            welcomeCur.movePosition(QTextCursor::Start);
+            m_editor->setTextCursor(welcomeCur);
+            m_editor->blockSignals(false);
+            m_document->startNew(welcome);
+        } else {
+            m_editor->blockSignals(true);
+            m_editor->clear();
+            m_editor->blockSignals(false);
+            m_document->startNew();
+        }
     }
 
     // Wire up editor -> document -> preview
@@ -745,6 +732,9 @@ void MainWindow::createActions()
     m_actCopyForAi = new QAction(tr("Copy Context for &AI"), this);
     connect(m_actCopyForAi, &QAction::triggered, this, &MainWindow::onCopyForAi);
 
+    m_actPaste = new QAction(tr("Paste from System &Clipboard"), this);
+    connect(m_actPaste, &QAction::triggered, m_editor, &Editor::pasteFromSystemClipboard);
+
     m_actShowShortcuts = new QAction(tr("Keyboard &Shortcuts..."), this);
     connect(m_actShowShortcuts, &QAction::triggered, this, &MainWindow::onShowShortcuts);
 
@@ -796,7 +786,7 @@ void MainWindow::createActions()
     connect(m_actPrefs, &QAction::triggered, this, &MainWindow::onPreferencesDialog);
 
     // Window-level shortcuts keep working when the menu bar is hidden in Minimal UI.
-    for (QAction *act : {m_actToggleEditor, m_actTogglePreview, m_actCopyForAi,
+    for (QAction *act : {m_actToggleEditor, m_actTogglePreview, m_actCopyForAi, m_actPaste,
                          m_actShowShortcuts, m_actToggleMinimalUi, m_actToggleDayNight,
                          m_actNew, m_actOpen, m_actSave, m_actSaveAs,
                          m_actFind, m_actQuit, m_actPrefs, m_actFormatTable,
@@ -818,6 +808,7 @@ void MainWindow::applyShortcuts()
     QString edKey = m_prefs->shortcutToggleEditor();
     QString pvKey = m_prefs->shortcutTogglePreview();
     QString aiKey = m_prefs->shortcutCopyForAi();
+    QString pasteKey = m_prefs->shortcutPaste();
     QString shKey = m_prefs->shortcutShowShortcuts();
     QString minKey = m_prefs->shortcutToggleMinimalUi();
     QString dnKey  = m_prefs->shortcutToggleDayNight();
@@ -834,6 +825,20 @@ void MainWindow::applyShortcuts()
     if (m_actCopyForAi) {
         m_actCopyForAi->setShortcut(QKeySequence(aiKey));
         m_actCopyForAi->setToolTip(tr("Copy Context for AI (%1)").arg(aiKey));
+    }
+    if (m_actPaste) {
+        QList<QKeySequence> pasteSeqs;
+        if (!pasteKey.trimmed().isEmpty()) {
+            const QKeySequence primary(pasteKey);
+            if (!primary.isEmpty())
+                pasteSeqs.append(primary);
+        }
+        const QKeySequence shiftIns(Qt::SHIFT | Qt::Key_Insert);
+        if (!pasteSeqs.contains(shiftIns))
+            pasteSeqs.append(shiftIns);
+        m_actPaste->setShortcuts(pasteSeqs);
+        m_actPaste->setToolTip(tr("Paste from System Clipboard (%1 / Shift+Insert)")
+                                   .arg(pasteKey.isEmpty() ? tr("unbound") : pasteKey));
     }
     if (m_actShowShortcuts) {
         m_actShowShortcuts->setShortcut(QKeySequence(shKey));
@@ -890,6 +895,7 @@ void MainWindow::createMenus()
     editMenu->addAction(tr("&Copy"), m_editor, &QPlainTextEdit::copy, QKeySequence::Copy);
     editMenu->addAction(m_actCopyForAi);
     editMenu->addAction(tr("&Paste"), m_editor, &QPlainTextEdit::paste, QKeySequence::Paste);
+    editMenu->addAction(m_actPaste);
     editMenu->addAction(tr("Select &All"), m_editor, &QPlainTextEdit::selectAll, QKeySequence::SelectAll);
     editMenu->addSeparator();
     editMenu->addAction(m_actFind);
@@ -1133,6 +1139,36 @@ void MainWindow::createStatusBar()
     updateStatusBarVisibility();
 }
 
+QString MainWindow::welcomeDocumentText()
+{
+    return QStringLiteral(
+        "# Welcome to LgnReader\n\n"
+        "Lightweight, AI-native Markdown reader & editor by "
+        "[Legion Factory](https://legion-factory.dev).\n\n"
+        "> **Tip:** To stop showing this Welcome document on startup, uncheck "
+        "**Show Welcome document on startup** in **Preferences (`Ctrl+,`) → Editor → Behavior**, "
+        "or ask your AI agent to set `general/showWelcome=false` in `settings.ini`.\n\n"
+        "## Quick Shortcuts\n\n"
+        "- **Ctrl+S** — Save file (works in all Vim modes too)\n"
+        "- **Ctrl+Shift+V** / **Shift+Insert** — Paste from system clipboard (works in all Vim modes)\n"
+        "- **Ctrl+Shift+E** — Toggle Editor pane\n"
+        "- **Ctrl+Shift+P** — Toggle Preview pane\n"
+        "- **Ctrl+Shift+C** — Copy selected context for AI\n"
+        "- **Ctrl+Shift+M** — Toggle Minimal UI\n"
+        "- **Ctrl+Shift+T** — Toggle Day / Night theme\n"
+        "- **F1** — Open Keyboard Shortcuts cheat sheet\n"
+        "- **Ctrl+,** — Preferences\n\n"
+        "## Features\n\n"
+        "- **Bold**, *italic*, ~~strikethrough~~\n"
+        "- Task lists:\n"
+        "  - [x] Solarized Dark & custom `themes/`\n"
+        "  - [x] Silent auto-reload on external edits\n"
+        "  - [x] Text-based `settings.ini` for AI agent customization\n"
+        "  - [ ] Open your next Markdown document\n\n"
+        "## Code\n\n"
+        "```python\nprint(\"Hello from LgnReader 0.2.0!\")\n```\n");
+}
+
 bool MainWindow::statusBarShouldBeVisible(bool minimalUi, bool vimEnabled, bool showWordCount)
 {
     if (minimalUi)
@@ -1198,361 +1234,3 @@ void MainWindow::applyChromeTheme()
     const QColor accent = theme.caret.isValid() ? theme.caret : fgBright;
 
     setStyleSheet(QStringLiteral(
-        "QMainWindow { background-color: %1; }"
-        "QMenuBar {"
-        "  background-color: %2;"
-        "  color: %5;"
-        "  border-bottom: 1px solid %4;"
-        "  padding: 2px 4px;"
-        "}"
-        "QMenuBar::item {"
-        "  background: transparent;"
-        "  color: %5;"
-        "  padding: 4px 8px;"
-        "  border-radius: 3px;"
-        "}"
-        "QMenuBar::item:selected, QMenuBar::item:pressed {"
-        "  background-color: %3;"
-        "  color: %6;"
-        "}"
-        "QMenu {"
-        "  background-color: %2;"
-        "  color: %5;"
-        "  border: 1px solid %4;"
-        "  padding: 4px 0px;"
-        "}"
-        "QMenu::item {"
-        "  padding: 5px 24px 5px 14px;"
-        "}"
-        "QMenu::item:selected {"
-        "  background-color: %3;"
-        "  color: %6;"
-        "}"
-        "QMenu::item:disabled {"
-        "  color: %7;"
-        "}"
-        "QMenu::separator {"
-        "  height: 1px;"
-        "  background: %4;"
-        "  margin: 4px 8px;"
-        "}"
-        "QToolBar {"
-        "  background-color: %2;"
-        "  color: %5;"
-        "  border: none;"
-        "  border-bottom: 1px solid %4;"
-        "  spacing: 2px;"
-        "  padding: 2px 6px;"
-        "}"
-        "QToolBar::separator {"
-        "  width: 1px;"
-        "  background: %4;"
-        "  margin: 4px 6px;"
-        "}"
-        "QToolButton {"
-        "  background: transparent;"
-        "  color: %5;"
-        "  border: none;"
-        "  border-radius: 3px;"
-        "  padding: 3px 6px;"
-        "}"
-        "QToolButton:hover, QToolButton:pressed, QToolButton:checked {"
-        "  background-color: %3;"
-        "  color: %6;"
-        "}"
-        "QToolButton#vimToggleBtn {"
-        "  font-family: Consolas, 'Cascadia Mono', monospace;"
-        "  font-weight: bold;"
-        "  font-size: 11px;"
-        "  padding: 3px 8px;"
-        "  border: 1px solid %4;"
-        "  border-radius: 3px;"
-        "}"
-        "QToolButton#vimToggleBtn:checked {"
-        "  background-color: %3;"
-        "  color: %8;"
-        "  border: 1px solid %8;"
-        "}"
-        "QStatusBar {"
-        "  background-color: %2;"
-        "  color: %7;"
-        "  border-top: 1px solid %4;"
-        "}"
-        "QStatusBar::item { border: none; }"
-        "QStatusBar QLabel { color: %7; background: transparent; }"
-        "QLabel#vimModeLabel {"
-        "  color: %8;"
-        "  font-weight: bold;"
-        "  font-family: Consolas, 'Cascadia Mono', monospace;"
-        "  padding: 1px 8px;"
-        "}"
-        "QLabel#vimModeLabel[vimError=\"true\"] {"
-        "  color: #dc322f;"
-        "}"
-        "QLabel#vimStatusDataLabel {"
-        "  color: %5;"
-        "  font-family: Consolas, 'Cascadia Mono', monospace;"
-        "  padding: 1px 6px;"
-        "}"
-        "QSplitter::handle {"
-        "  background-color: %4;"
-        "  width: 1px;"
-        "  height: 1px;"
-        "}"
-        "QLabel#minimalHint {"
-        "  color: %7;"
-        "  background-color: %1;"
-        "  padding: 2px 10px;"
-        "  font-size: 11px;"
-        "}"
-        "QStatusBar QLabel#vimModeLabel, QStatusBar QLabel#vimStatusDataLabel {"
-        "  background: transparent;"
-        "}"
-    ).arg(
-        bg.name(),
-        surface.name(),
-        surfaceHover.name(),
-        border.name(),
-        fg.name(),
-        fgBright.name(),
-        fgMuted.name(),
-        accent.name()
-    ));
-
-    // Re-tint toolbar icons to stay high-contrast on both dark and light themes
-    const QColor iconTint = fgBright;
-    if (m_toolbar) {
-        for (QAction *act : m_toolbar->actions()) {
-            const QString iconName = act->property("iconName").toString();
-            if (!iconName.isEmpty())
-                act->setIcon(tintedToolbarIcon(iconName, iconTint));
-        }
-    }
-    if (m_themeBtn) {
-        // Show sun icon when currently in dark/night mode (click -> Day), moon in light/day mode (click -> Night)
-        m_themeBtn->setIcon(dayNightToolbarIcon(isDark, iconTint));
-        m_themeBtn->setToolTip(tr("Toggle Day/Night Theme (%1)").arg(m_prefs->shortcutToggleDayNight()));
-    }
-    if (m_layoutBtn) {
-        const QString iconName = m_layoutBtn->property("iconName").toString();
-        if (!iconName.isEmpty())
-            m_layoutBtn->setIcon(tintedToolbarIcon(iconName, iconTint));
-    }
-    for (QAction *act : {m_layoutToggleEditorAct, m_layoutTogglePreviewAct}) {
-        if (!act) continue;
-        const QString iconName = act->property("iconName").toString();
-        if (!iconName.isEmpty())
-            act->setIcon(tintedToolbarIcon(iconName, iconTint));
-    }
-
-    // Update Easter Egg theme synchronously
-    if (m_easterEgg)
-        m_easterEgg->applyTheme(theme, m_prefs->editorStyleName());
-}
-
-// ---------------------------------------------------------------------------
-// View toggles & Easter Egg
-// ---------------------------------------------------------------------------
-void MainWindow::updatePaneVisibility()
-{
-    if (!m_editorVisible && !m_previewVisible) {
-        if (m_centralStack->currentWidget() != m_easterEgg) {
-            m_easterEgg->prepareForShow();
-        }
-        m_centralStack->setCurrentWidget(m_easterEgg);
-    } else {
-        m_centralStack->setCurrentWidget(m_splitter);
-        m_editor->setVisible(m_editorVisible);
-        m_preview->setVisible(m_previewVisible);
-    }
-}
-
-void MainWindow::applyLaunchTheme(LaunchTheme theme)
-{
-    if (theme == LaunchTheme::Day) {
-        m_prefs->applyDayTheme();
-    } else if (theme == LaunchTheme::Night) {
-        m_prefs->applyNightTheme();
-    }
-}
-
-void MainWindow::onToggleDayNight()
-{
-    const bool nowNight = m_prefs->toggleDayNightTheme();
-    const QString label = nowNight
-        ? tr("Night theme (%1)").arg(m_prefs->nightEditorTheme())
-        : tr("Day theme (%1)").arg(m_prefs->dayEditorTheme());
-    statusBar()->showMessage(tr("Switched to %1").arg(label), 3000);
-}
-
-void MainWindow::onToggleVimMode(bool enabled)
-{
-    if (m_prefs->editorVimMode() != enabled)
-        m_prefs->setEditorVimMode(enabled);
-    updateStatusBarVisibility();
-    updateVimModeIndicator();
-}
-
-void MainWindow::onFormatTable()
-{
-    m_editor->formatTableAtCursor();
-}
-
-void MainWindow::onFormatAllTables()
-{
-    m_editor->formatAllTables();
-}
-
-void MainWindow::applyEditorSide()
-{
-    const bool onRight = m_prefs->editorOnRight();
-    if (onRight == m_editorOnRight && m_splitter->indexOf(m_editor) >= 0)
-        return;
-    m_editorOnRight = onRight;
-    if (onRight)
-        m_splitter->insertWidget(0, m_preview);
-    else
-        m_splitter->insertWidget(0, m_editor);
-}
-
-void MainWindow::applyPreviewChrome()
-{
-    if (!m_preview || !m_document || !m_document->renderer())
-        return;
-    m_preview->setStyleKey(m_document->renderer()->previewStyleKey());
-    m_preview->setPreviewBackground(m_document->renderer()->previewBackgroundColor());
-}
-
-void MainWindow::onToggleEditor()
-{
-    m_editorVisible = !m_editorVisible;
-    m_modeOverridden = false;
-    updatePaneVisibility();
-}
-
-void MainWindow::onTogglePreview()
-{
-    m_previewVisible = !m_previewVisible;
-    m_modeOverridden = false;
-    updatePaneVisibility();
-}
-
-void MainWindow::onToggleMinimalUi()
-{
-    setMinimalUi(!m_minimalUi);
-}
-
-void MainWindow::setMinimalUi(bool minimal)
-{
-    m_minimalUi = minimal;
-    m_minimalOverridden = false;
-    applyMinimalUi();
-}
-
-void MainWindow::applyLaunchMinimal(bool minimal)
-{
-    if (!minimal)
-        return;
-    m_minimalUi = true;
-    m_minimalOverridden = true;
-    applyMinimalUi();
-}
-
-void MainWindow::applyMinimalUi()
-{
-    if (m_actToggleMinimalUi)
-        m_actToggleMinimalUi->setChecked(m_minimalUi);
-
-    menuBar()->setVisible(!m_minimalUi);
-    if (m_toolbar)
-        m_toolbar->setVisible(!m_minimalUi);
-
-    if (m_minimalUi) {
-        updateStatusBarVisibility();
-        if (m_minimalHint) {
-            QString minKey = m_prefs->shortcutToggleMinimalUi();
-            QString shKey = m_prefs->shortcutShowShortcuts();
-            m_minimalHint->setText(
-                QStringLiteral("<a href=\"restore\" style=\"color:#839496; text-decoration:none;\">%1</a>")
-                    .arg(tr("Minimal mode · %1 to show menus · %2 shortcuts").arg(minKey, shKey)));
-            m_minimalHint->show();
-        }
-    } else {
-        if (m_minimalHint)
-            m_minimalHint->hide();
-        updateStatusBarVisibility();
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Preferences dialog
-// ---------------------------------------------------------------------------
-void MainWindow::onPreferencesDialog()
-{
-    PreferencesDialog dialog(m_prefs, this);
-    dialog.exec();
-}
-
-// ---------------------------------------------------------------------------
-// Window state persistence (stored in settings.ini)
-// ---------------------------------------------------------------------------
-void MainWindow::restoreWindowState()
-{
-    QByteArray geom = m_prefs->windowGeometry();
-    if (!geom.isEmpty())
-        restoreGeometry(geom);
-    QByteArray st = m_prefs->windowState();
-    if (!st.isEmpty())
-        restoreState(st);
-    QByteArray split = m_prefs->windowSplitterState();
-    if (!split.isEmpty())
-        m_splitter->restoreState(split);
-
-    m_editorVisible = m_prefs->windowEditorVisible();
-    m_previewVisible = m_prefs->windowPreviewVisible();
-    updatePaneVisibility();
-
-    if (!m_minimalOverridden)
-        m_minimalUi = m_prefs->windowMinimalUi();
-    applyMinimalUi();
-}
-
-void MainWindow::saveWindowState()
-{
-    m_prefs->setWindowGeometry(saveGeometry());
-    m_prefs->setWindowState(saveState());
-    m_prefs->setWindowSplitterState(m_splitter->saveState());
-    if (!m_modeOverridden) {
-        m_prefs->setWindowEditorVisible(m_editorVisible);
-        m_prefs->setWindowPreviewVisible(m_previewVisible);
-    }
-    if (!m_minimalOverridden)
-        m_prefs->setWindowMinimalUi(m_minimalUi);
-    m_prefs->sync();
-}
-
-// ---------------------------------------------------------------------------
-// Close / drag-drop
-// ---------------------------------------------------------------------------
-void MainWindow::closeEvent(QCloseEvent *event)
-{
-    if (m_forceClose || maybeSave()) {
-        saveWindowState();
-        event->accept();
-    } else {
-        event->ignore();
-    }
-}
-
-void MainWindow::dragEnterEvent(QDragEnterEvent *event)
-{
-    if (event->mimeData()->hasUrls())
-        event->acceptProposedAction();
-}
-
-void MainWindow::dropEvent(QDropEvent *event)
-{
-    const QList<QUrl> urls = event->mimeData()->urls();
-    if (!urls.isEmpty())
-        openFile(urls.first().toLocalFile());
-}

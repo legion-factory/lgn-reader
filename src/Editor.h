@@ -41,6 +41,16 @@ public:
     void setVimEnabled(bool enabled);
     FakeVim::Internal::FakeVimHandler *fakeVimHandler() const { return m_fakeVim; }
 
+    /// Paste plain text from the system clipboard in any mode (Normal: after cursor,
+    /// Insert: at cursor, Visual: replace selection; non-Vim: standard paste).
+    void pasteFromSystemClipboard();
+
+    /// Shortcuts that bypass FakeVim in every mode (Save + system clipboard paste).
+    QList<QKeySequence> vimBypassShortcuts() const;
+    bool isVimBypassShortcut(const QKeyEvent *event) const;
+    bool isVimSaveShortcut(const QKeyEvent *event) const;
+    bool isVimPasteShortcut(const QKeyEvent *event) const;
+
     QString vimCommandBuffer() const { return m_vimCommandBuffer; }
     QString vimStatusData() const { return m_vimStatusData; }
     int vimMessageLevel() const { return m_vimMessageLevel; }
@@ -114,6 +124,7 @@ private:
 
     // FakeVim state (nullptr when Vim mode is OFF -> zero key interception)
     FakeVim::Internal::FakeVimHandler *m_fakeVim = nullptr;
+    QObject *m_vimBypassFilter = nullptr;
     QString m_vimCommandBuffer;
     QString m_vimStatusData;
     int m_vimMessageLevel = 0;

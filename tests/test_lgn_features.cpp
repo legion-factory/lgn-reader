@@ -353,6 +353,53 @@ TEST(LgnPreferencesTest, LegacyEasterEggMascotKeyIsIgnoredCleanly) {
     EXPECT_TRUE(res.ok) << res.formatReport().toStdString();
 }
 
+
+TEST(LgnPreferencesTest, ShowWelcomeDefaultPersistenceAndCheckConfig) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+
+    {
+        Preferences p(dir.path());
+        EXPECT_TRUE(p.generalShowWelcome());
+        EXPECT_EQ(p.shortcutPaste(), "Ctrl+Shift+V");
+
+        p.setGeneralShowWelcome(false);
+        p.setShortcutPaste("Ctrl+Alt+V");
+        p.sync();
+    }
+
+    Preferences p2(dir.path());
+    EXPECT_FALSE(p2.generalShowWelcome());
+    EXPECT_EQ(p2.shortcutPaste(), "Ctrl+Alt+V");
+
+    ConfigCheckResult okRes = Cli::checkConfig(dir.path());
+    EXPECT_TRUE(okRes.ok) << okRes.formatReport().toStdString();
+    EXPECT_TRUE(okRes.formatReport().contains("general/showWelcome"));
+
+    // Invalid boolean value in general/showWelcome must fail --check-config
+    QFile ini(dir.path() + "/settings.ini");
+    ASSERT_TRUE(ini.open(QIODevice::WriteOnly | QIODevice::Text));
+    ini.write("[general]\nshowWelcome=banana\n");
+    ini.close();
+
+    ConfigCheckResult badRes = Cli::checkConfig(dir.path());
+    EXPECT_FALSE(badRes.ok);
+    EXPECT_TRUE(badRes.formatReport().contains("general/showWelcome"));
+}
+
+TEST(LgnPreferencesTest, ShortcutPasteConflictDetectionInCheckConfig) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    QFile ini(dir.path() + "/settings.ini");
+    ASSERT_TRUE(ini.open(QIODevice::WriteOnly | QIODevice::Text));
+    ini.write("[Shortcuts]\npaste=Ctrl+Shift+C\ncopyForAi=Ctrl+Shift+C\n");
+    ini.close();
+
+    ConfigCheckResult res = Cli::checkConfig(dir.path());
+    EXPECT_TRUE(res.ok);
+    EXPECT_TRUE(res.formatReport().contains("Shortcut conflict"));
+}
+
 int main(int argc, char **argv) {
     Q_INIT_RESOURCE(windown3000);
     QCoreApplication app(argc, argv);

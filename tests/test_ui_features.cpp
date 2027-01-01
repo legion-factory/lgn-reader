@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 #include <QApplication>
+#include <QClipboard>
+#include <QKeyEvent>
+#include <QSignalSpy>
 #include <QScrollBar>
 #include <QStatusBar>
 #include <QTemporaryDir>
@@ -7,6 +10,7 @@
 #include <QTextCursor>
 
 #include "Editor.h"
+#include "fakevimhandler.h"
 #include "EditorLayout.h"
 #include "MainWindow.h"
 #include "Preferences.h"
@@ -128,6 +132,128 @@ TEST_F(EditorUiTest, FormatAllTablesIsUndoable) {
 
 TEST_F(EditorUiTest, PixelScrollModeEnabled) {
     EXPECT_EQ(editor->verticalScrollBarPolicy(), Qt::ScrollBarAsNeeded);
+}
+
+
+TEST(WelcomeDocumentTest, MentionsHowToDisableInSettingsAndAgentIni) {
+    const QString text = MainWindow::welcomeDocumentText();
+    EXPECT_TRUE(text.contains("Ctrl+,"));
+    EXPECT_TRUE(text.contains("general/showWelcome=false"));
+    EXPECT_TRUE(text.contains("Ctrl+Shift+V"));
+    EXPECT_TRUE(text.contains("Ctrl+S"));
+}
+
+TEST_F(EditorUiTest, VimBypassWhitelistIncludesSaveAndPasteNotVimCtrlKeys) {
+    QKeyEvent ctrlS(QEvent::KeyPress, Qt::Key_S, Qt::ControlModifier);
+    QKeyEvent ctrlShiftV(QEvent::KeyPress, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+    QKeyEvent shiftIns(QEvent::KeyPress, Qt::Key_Insert, Qt::ShiftModifier);
+    QKeyEvent ctrlV(QEvent::KeyPress, Qt::Key_V, Qt::ControlModifier);
+    QKeyEvent ctrlR(QEvent::KeyPress, Qt::Key_R, Qt::ControlModifier);
+    QKeyEvent ctrlO(QEvent::KeyPress, Qt::Key_O, Qt::ControlModifier);
+
+    EXPECT_TRUE(editor->isVimBypassShortcut(&ctrlS));
+    EXPECT_TRUE(editor->isVimBypassShortcut(&ctrlShiftV));
+    EXPECT_TRUE(editor->isVimBypassShortcut(&shiftIns));
+    EXPECT_FALSE(editor->isVimBypassShortcut(&ctrlV));
+    EXPECT_FALSE(editor->isVimBypassShortcut(&ctrlR));
+    EXPECT_FALSE(editor->isVimBypassShortcut(&ctrlO));
+}
+
+TEST_F(EditorUiTest, CtrlSSavesInVimNormalInsertAndVisualModes) {
+    editor->setVimEnabled(true);
+    editor->setPlainText("hello world");
+    editor->setFocus();
+    QTest::qWait(20);
+
+    QSignalSpy saveSpy(editor, &Editor::vimSaveRequested);
+
+    // Normal mode
+    QTest::keyClick(editor, Qt::Key_S, Qt::ControlModifier);
+    EXPECT_EQ(saveSpy.count(), 1);
+    EXPECT_EQ(editor->toPlainText(), "hello world");
+
+    // Insert mode
+    QTest::keyClick(editor, Qt::Key_I);
+    QTest::keyClick(editor, Qt::Key_S, Qt::ControlModifier);
+    EXPECT_EQ(saveSpy.count(), 2);
+    QTest::keyClick(editor, Qt::Key_Escape);
+
+    // Visual mode
+    QTest::keyClick(editor, Qt::Key_V);
+    QTest::keyClick(editor, Qt::Key_L);
+    QTest::keyClick(editor, Qt::Key_S, Qt::ControlModifier);
+    EXPECT_EQ(saveSpy.count(), 3);
+    QTest::keyClick(editor, Qt::Key_Escape);
+
+    // :w still works
+    editor->fakeVimHandler()->handleCommand(QStringLiteral("w"));
+    EXPECT_EQ(saveSpy.count(), 4);
+}
+
+TEST_F(EditorUiTest, SystemClipboardPasteWorksInAllVimModes) {
+    editor->setVimEnabled(true);
+    editor->setFocus();
+    QTest::qWait(20);
+
+    QClipboard *cb = QApplication::clipboard();
+    ASSERT_NE(cb, nullptr);
+
+    // Normal mode: paste after cursor
+    editor->setPlainText("ab");
+    QTextCursor c = editor->textCursor();
+    c.setPosition(0);
+    editor->setTextCursor(c);
+    cb->setText("XY", QClipboard::Clipboard);
+    QTest::keyClick(editor, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+    EXPECT_EQ(editor->toPlainText(), "aXYb");
+
+    // Insert mode: paste at cursor via Shift+Insert
+    editor->setPlainText("12");
+    c = editor->textCursor();
+    c.setPosition(1);
+    editor->setTextCursor(c);
+    QTest::keyClick(editor, Qt::Key_I);
+    cb->setText("ZZ", QClipboard::Clipboard);
+    QTest::keyClick(editor, Qt::Key_Insert, Qt::ShiftModifier);
+    QTest::keyClick(editor, Qt::Key_Escape);
+    EXPECT_EQ(editor->toPlainText(), "1ZZ2");
+
+    // Visual mode: replace selection via Ctrl+Shift+V
+    editor->setPlainText("hello world");
+    c = editor->textCursor();
+    c.setPosition(0);
+    editor->setTextCursor(c);
+    QTest::keyClick(editor, Qt::Key_V);
+    QTest::keyClick(editor, Qt::Key_E); // selects "hello"
+    cb->setText("HI", QClipboard::Clipboard);
+    QTest::keyClick(editor, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+    EXPECT_EQ(editor->toPlainText(), "HI world");
+}
+
+TEST_F(EditorUiTest, VimPlusRegisterReadsAndWritesSystemClipboard) {
+    editor->setVimEnabled(true);
+    editor->setPlainText("alpha beta");
+    editor->setFocus();
+    QTest::qWait(20);
+
+    QClipboard *cb = QApplication::clipboard();
+    ASSERT_NE(cb, nullptr);
+
+    // Yank word into "+ register
+    QTextCursor c = editor->textCursor();
+    c.setPosition(0);
+    editor->setTextCursor(c);
+    editor->fakeVimHandler()->handleInput(QStringLiteral("\"+yw"));
+    EXPECT_TRUE(cb->text(QClipboard::Clipboard).startsWith("alpha"));
+
+    // Put from "+ register
+    cb->setText("GAMMA", QClipboard::Clipboard);
+    editor->setPlainText("x");
+    c = editor->textCursor();
+    c.setPosition(0);
+    editor->setTextCursor(c);
+    editor->fakeVimHandler()->handleInput(QStringLiteral("\"+p"));
+    EXPECT_EQ(editor->toPlainText(), "xGAMMA");
 }
 
 int main(int argc, char **argv) {
