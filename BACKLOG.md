@@ -26,6 +26,7 @@ Future ideas approved by Andrei.
   - Add a setting (e.g. `general/showWelcome`, default `true` for new users) in `settings.ini`; when `false`, a new or empty window opens a blank document instead of the "Welcome to LgnReader" text (`src/MainWindow.cpp`, welcome block around line 202).
   - Expose it in the Settings dialog as a checkbox «Показывать приветственный текст» / "Show Welcome document".
   - AI agents must be able to change it the same way as other settings: document the key in `AGENTS.md` and the settings skill, pick it up via config hot-reload, and validate it in `--check-config`.
+  - The Welcome text itself must say how to turn it off: a line like «Чтобы больше не показывать этот текст, снимите галочку в Настройки (`Ctrl+,`) → …, или попросите ИИ-агента выставить `general/showWelcome=false`» (added by Andrey 01.01.2027).
   - Acceptance: switching the setting off (by UI or by editing `settings.ini`) stops the Welcome text on the next new document without restart; opening a `.md` file is unaffected.
 - [ ] **Paste from the system clipboard in Vim mode (requested by Andrey 29.12.2026):**
   - Problem: in Vim mode `Ctrl+V` is visual block and `Ctrl+C` is Esc, so there is no convenient way to paste text copied in another app.
@@ -34,4 +35,15 @@ Future ideas approved by Andrei.
   - Make Vim registers `"+` / `"*` (`"+y`, `"+p`) work with the system clipboard in FakeVim, and consider an option `clipboard=unnamed` so plain `y`/`p` use it.
   - Agents can change the bindings through `settings.ini`; document them in `AGENTS.md`, the F1 cheat sheet and `--check-config` (conflict detection).
   - Acceptance: text copied in a browser pastes with `Ctrl+Shift+V` in Normal, Insert and Visual modes; existing shortcuts are unaffected.
-
+- [ ] **`Ctrl+S` saves in Vim mode (requested by Andrey 01.01.2027):**
+  - Today FakeVim runs with `nopasscontrolkey` (`src/Editor.cpp:574`), so it intercepts all Ctrl combos and `Ctrl+S` likely never reaches the Save action. In Vim itself `Ctrl+S` has no useful meaning.
+  - Add a small whitelist of app shortcuts that bypass FakeVim in every mode: `Ctrl+S` (Save) and the future `Ctrl+Shift+V` (paste); keep Vim's own Ctrl commands (`Ctrl+V`, `Ctrl+R`, `Ctrl+O`, …) working.
+  - Acceptance: `Ctrl+S` saves in Normal, Insert and Visual modes; `:w` still works; a test covers the whitelist.
+- [ ] **Verify AI-agent instructions for changing settings are current (requested by Andrey 01.01.2027):**
+  - Walk through `AGENTS.md`, `CLAUDE.md` and `skills/` against the real code (`src/Preferences.cpp`): every documented `settings.ini` key, section, default and config path must exist and behave as described; every user-relevant key in code must be documented; hot-reload and `--check-config` claims must be true.
+  - Acceptance: a fresh agent, following only the docs, changes theme, a shortcut and the new Welcome setting on Andrey's laptop without guessing; the doc lists the keys in one table.
+- [ ] **Two distributions: normal installer and portable ZIP (requested by Andrey 01.01.2027):**
+  - Keep the portable ZIP (+ `install.ps1` / `uninstall.ps1` for agents and zero-admin use) and add a regular per-user setup `.exe` for people: install to `%LOCALAPPDATA%\Programs\LgnReader`, Start Menu shortcut (Flow Launcher finds it by "lgn"), optional `.md` association, user PATH, entry in "Apps & features" with a proper uninstaller, no admin rights. A starting point exists: `installer/windown3000.iss` (Inno Setup, inherited from upstream) — rename to LgnReader and adapt.
+  - Settings location must be the same for both variants (portable mode only when `portable.flag` / `config\` is next to the exe); installing over an existing ZIP install keeps settings.
+  - The release workflow builds both artifacts for each tag; README and `AGENTS.md` explain which to pick (people: setup, agents/portable: ZIP).
+  - Acceptance: clean install, upgrade over 0.2.0, and uninstall all work on Andrey's laptop; uninstall removes only files it installed and leaves user settings unless asked.
