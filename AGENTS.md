@@ -21,11 +21,11 @@ Both distributions share the exact same default settings location (`%LOCALAPPDAT
 1. Download `LgnReader-<version>-Windows-x64.zip` from GitHub Releases.
 2. Verify SHA-256:
    ```powershell
-   Get-FileHash LgnReader-0.2.0-Windows-x64.zip -Algorithm SHA256
+   Get-FileHash LgnReader-0.2.1-Windows-x64.zip -Algorithm SHA256
    ```
 3. Extract into `%LOCALAPPDATA%\Programs\LgnReader`:
    ```powershell
-   Expand-Archive -Path LgnReader-0.2.0-Windows-x64.zip -DestinationPath "$env:LOCALAPPDATA\Programs\LgnReader" -Force
+   Expand-Archive -Path LgnReader-0.2.1-Windows-x64.zip -DestinationPath "$env:LOCALAPPDATA\Programs\LgnReader" -Force
    ```
 4. Run `install.ps1` (no admin rights required):
    ```powershell

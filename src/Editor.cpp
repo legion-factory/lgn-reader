@@ -26,6 +26,7 @@
 #include <QScrollBar>
 #include <QTextBlock>
 #include <QTextBlockFormat>
+#include <QTextLayout>
 #include <QTimer>
 #include <QWheelEvent>
 #include <QWidget>
@@ -948,17 +949,20 @@ void Editor::updateEditorChrome()
         const int gutterX = qMax(0, layout.leftMargin - gutter);
         m_lineNumberArea->setGeometry(gutterX, 0, gutter, height());
         m_lineNumberArea->raise();
+        m_lineNumberArea->update();
     }
 }
 
 void Editor::updateLineNumberArea(const QRect &rect, int dy)
 {
+    Q_UNUSED(rect);
+    Q_UNUSED(dy);
     if (!m_lineNumberArea || !m_lineNumbersVisible)
         return;
-    if (dy)
-        m_lineNumberArea->scroll(0, dy);
-    else
-        m_lineNumberArea->update(0, rect.y(), m_lineNumberArea->width(), rect.height());
+    // The gutter covers the whole editor, including the top inset, while
+    // update rectangles are relative to the viewport. Repaint this narrow
+    // strip instead of shifting its pixels or invalidating the wrong rows.
+    m_lineNumberArea->update();
 }
 
 void Editor::lineNumberAreaPaintEvent(QPaintEvent *event)
@@ -982,24 +986,39 @@ void Editor::lineNumberAreaPaintEvent(QPaintEvent *event)
     painter.fillRect(event->rect(), gutterBg);
 
     QTextBlock block = firstVisibleBlock();
-    int blockNumber = block.blockNumber();
-    int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
-    int bottom = top + qRound(blockBoundingRect(block).height());
-    const int current = textCursor().blockNumber();
+    if (!block.isValid())
+        return;
 
+    // Block geometry is relative to the viewport, which is moved down by the
+    // vertical inset and the frame. The gutter starts at the top of the editor.
+    const int viewportTop = viewport()->y() - m_lineNumberArea->y();
+    const QRect visibleRect(0, viewportTop, m_lineNumberArea->width(), viewport()->height());
+    const QRect clip = event->rect().intersected(visibleRect);
+    if (clip.isEmpty())
+        return;
+    painter.setClipRect(clip);
+
+    const int current = textCursor().blockNumber();
     painter.setFont(font());
-    while (block.isValid() && top <= event->rect().bottom()) {
-        if (block.isVisible() && bottom >= event->rect().top()) {
-            painter.setPen(blockNumber == current ? currentFg : numberFg);
-            painter.drawText(0, top, m_lineNumberArea->width() - 6,
+
+    qreal top = viewportTop + blockBoundingGeometry(block).translated(contentOffset()).top();
+    while (block.isValid() && top <= clip.bottom()) {
+        // One number per logical block, at its first line, even when wrapped.
+        const qreal bottom = top + blockBoundingRect(block).height();
+        if (block.isVisible() && bottom >= clip.top()) {
+            qreal lineTop = top;
+            const QTextLayout *layout = block.layout();
+            if (layout && layout->lineCount() > 0)
+                lineTop += layout->lineAt(0).y();
+
+            painter.setPen(block.blockNumber() == current ? currentFg : numberFg);
+            painter.drawText(0, qRound(lineTop), m_lineNumberArea->width() - 6,
                              fontMetrics().height(),
                              Qt::AlignRight | Qt::AlignVCenter,
-                             QString::number(blockNumber + 1));
+                             QString::number(block.blockNumber() + 1));
         }
         block = block.next();
         top = bottom;
-        bottom = top + qRound(blockBoundingRect(block).height());
-        ++blockNumber;
     }
 }
 

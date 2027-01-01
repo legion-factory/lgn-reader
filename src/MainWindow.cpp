@@ -1166,7 +1166,7 @@ QString MainWindow::welcomeDocumentText()
         "  - [x] Text-based `settings.ini` for AI agent customization\n"
         "  - [ ] Open your next Markdown document\n\n"
         "## Code\n\n"
-        "```python\nprint(\"Hello from LgnReader 0.2.0!\")\n```\n");
+        "```python\nprint(\"Hello from LgnReader 0.2.1!\")\n```\n");
 }
 
 bool MainWindow::statusBarShouldBeVisible(bool minimalUi, bool vimEnabled, bool showWordCount)

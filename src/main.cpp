@@ -34,7 +34,7 @@ int main(int argc, char *argv[])
 
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("LgnReader"));
-    app.setApplicationVersion(QStringLiteral("0.2.0"));
+    app.setApplicationVersion(QStringLiteral("0.2.1"));
     app.setOrganizationName(QStringLiteral("LegionFactory"));
     app.setOrganizationDomain(QStringLiteral("legion-factory.dev"));
 

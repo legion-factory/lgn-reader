@@ -2,6 +2,10 @@
 
 Future ideas approved by Andrei.
 
+## Completed in v0.2.1
+
+- [x] **Editor line numbers alignment:** Line numbers are mapped from viewport coordinates into the gutter, accounting for the vertical inset and frame. The gutter repaints correctly after scrolling and layout changes; pixel-based regression tests cover insets, document margins, font sizes, wrapped lines, scrolling, width limiting, current-line highlighting, and Minimal/Zen mode.
+
 ## Completed in v0.2.0
 
 - [x] **Windows taskbar icon fix:** Embedded multi-size `lgnreader.ico` (16/24/32/48/64/128/256 px) directly on the `LgnReader` executable target via `resources/windown3000.rc`, set `SetCurrentProcessExplicitAppUserModelID(L"LegionFactory.LgnReader")`, and added CI verification for `RT_GROUP_ICON` / `RT_ICON`.

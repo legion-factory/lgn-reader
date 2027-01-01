@@ -4,7 +4,7 @@
 ; (shared with non-portable ZIP installs and preserved across upgrades/uninstall).
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.0"
+  #define MyAppVersion "0.2.1"
 #endif
 
 [Setup]

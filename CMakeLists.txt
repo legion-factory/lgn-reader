@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(LgnReader VERSION 0.2.0 LANGUAGES C CXX)
+project(LgnReader VERSION 0.2.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -221,4 +221,5 @@ if(WINDOWN_BUILD_TESTS)
     lgnreader_add_test(test_lgn_features       tests/test_lgn_features.cpp)
     lgnreader_add_test(test_table_formatter    tests/test_table_formatter.cpp)
     lgnreader_add_test(test_ui_features        tests/test_ui_features.cpp)
+    lgnreader_add_test(test_line_numbers       tests/test_line_numbers.cpp)
 endif()

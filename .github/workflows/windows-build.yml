@@ -18,7 +18,7 @@ jobs:
         id: meta
         shell: pwsh
         run: |
-          $version = "0.2.0"
+          $version = "0.2.1"
           if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -match '^v(.+)$') {
             $version = $Matches[1]
           }
